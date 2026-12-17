@@ -3,14 +3,19 @@ const SB_KEY="sb_publishable_xVz4crCzvH0vEXHH9YW_vg_5UTHQgjr";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const isDir=l=>String(l||"").toLowerCase()==="developer";
-const TEACHERS=["Мария Сергеевна","Братков Иван","Елена Викторовна","Соколов Алексей","Ольга Николаевна","Волкова Анна","Дмитрий Андреевич","Морозова Светлана","Кирилл Павлович","Лебедева Татьяна"];
+const TEACHERS=["Мария Сергеевна","Братков Иван","Елена Викторовна","Соколов Алексей","Ольга Николаевна","Волкова Анна","Дмитрий Андреевич","Морозова Светлана"];
 const rndTeacher=()=>TEACHERS[Math.floor(Math.random()*TEACHERS.length)];
 
 let authM=0,curTab=0,selQtr=1,uL=localStorage.getItem("ts_ul")||"";
-let dbU={},grades=[],hws=[],news=[],cfg={qStart:0,shopOpen:true,shopFrom:10,shopTo:20,minAvg:3.8,rew:{5:120,4:70,3:20,2:-50,1:-100},lunch:"12:30–13:10 • Борщ, пюре с котлетой, компот",pendingQueue:[]};
-let _srvOff=0,srvNow=()=>Date.now()+_srvOff,botSess=null,_schSubTab=0,_chatRoom="class",_readChatCnt=Number(localStorage.getItem("ts_rcnt")||0),_tmpImg="";
+let dbU={},grades=new Array(),hws=new Array(),news=new Array();
+let cfg={qStart:0,shopOpen:true,shopFrom:10,shopTo:20,minAvg:3.8,rew:{5:120,4:70,3:20,2:-50,1:-100},lunch:"12:30–13:10 • Борщ, пюре с котлетой, компот",pendingQueue:new Array()};
+let _srvOff=0,srvNow=()=>Date.now()+_srvOff,botSess=null,_schSubTab=0,_chatRoom="class";
+let _readChatCnt=Number(localStorage.getItem("ts_rcnt")||0),_tmpImg="";
 
-function toast(t){let e=$("toast");e.textContent=t;e.style.top="14px";clearTimeout(e._t);e._t=setTimeout(()=>e.style.top="-70px",2600);}
+function toast(t){
+  let e=$("toast");e.textContent=t;e.style.top="14px";
+  clearTimeout(e._t);e._t=setTimeout(()=>e.style.top="-70px",2600);
+}
 function openModal(id){$(id).style.display="flex";}
 function closeModal(id){$(id).style.display="none";}
 
@@ -19,9 +24,10 @@ async function sb(path,method="GET",body=null){
     let opt={method,headers:{"apikey":SB_KEY,"Content-Type":"application/json","Prefer":"return=representation"}};
     if(body)opt.body=JSON.stringify(body);
     let r=await fetch(SB_URL+"/rest/v1/"+path,opt);
-    let sd=r.headers.get("date");if(sd){let st=Date.parse(sd);if(!isNaN(st))_srvOff=st-Date.now();}
+    let sd=r.headers.get("date");
+    if(sd){let st=Date.parse(sd);if(!isNaN(st))_srvOff=st-Date.now();}
     if(!r.ok)return null;
-    let txt=await r.text();return txt?JSON.parse(txt):[];
+    let txt=await r.text();return txt?JSON.parse(txt):new Array();
   }catch(e){return null;}
 }
 
@@ -41,11 +47,18 @@ function getSubjs(clsNum){
 }
 const ageToCls=age=>Math.min(11,Math.max(7,Math.min(17,Number(age||7)))-6);
 
-function setAM(m){authM=m;$("aTab0").classList.toggle("a",m===0);$("aTab1").classList.toggle("a",m===1);$("aNick").style.display=m===1?"block":"none";$("regStep1").style.display="block";$("regStep2").style.display="none";}
-function previewAutoCls(){let a=Number($("aAge").value||7),c=ageToCls(a),lt=$("aLet").value||"А";$("autoClsPrev").textContent="Автоматически: "+c+lt+" класс";}
-
+function setAM(m){
+  authM=m;$("aTab0").classList.toggle("a",m===0);$("aTab1").classList.toggle("a",m===1);
+  $("aNick").style.display=m===1?"block":"none";
+  $("regStep1").style.display="block";$("regStep2").style.display="none";
+}
+function previewAutoCls(){
+  let a=Number($("aAge").value||7),c=ageToCls(a),lt=$("aLet").value||"А";
+  $("autoClsPrev").textContent="Автоматически: "+c+lt+" класс";
+}
 async function doAuthStep(){
-  let l=$("aLog").value.trim().toLowerCase().replace(/[^a-z0-9_]/g,""),p=$("aPas").value.trim(),nk=$("aNick").value.trim();
+  let l=$("aLog").value.trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
+  let p=$("aPas").value.trim(),nk=$("aNick").value.trim();
   if(!l||!p)return toast("Введите логин и пароль");
   let ex=await sb("sch_users?l=eq."+encodeURIComponent(l));
   if(authM===0){
@@ -59,83 +72,13 @@ async function doAuthStep(){
   $("regStep1").style.display="none";$("regStep2").style.display="block";previewAutoCls();
 }
 async function finishReg(){
-  let l=$("aLog").value.trim().toLowerCase().replace(/[^a-z0-9_]/g,""),p=$("aPas").value.trim(),nk=$("aNick").value.trim(),age=Number($("aAge").value||0);
-  if(age<7||age>17)return toast("Возраст должен быть строго от 7 до 17 лет!");
+  let l=$("aLog").value.trim().toLowerCase().replace(/[^a-z0-9_]/g,"");
+  let p=$("aPas").value.trim(),nk=$("aNick").value.trim(),age=Number($("aAge").value||0);
+  if(age<7||age>17)return toast("Возраст должен быть от 7 до 17 лет!");
   await createAcc(l,p,nk,age,ageToCls(age),$("aLet").value||"А","student");
 }
 async function createAcc(l,p,d,age,cls_num,cls_let,role){
-  let u={l,p,d,role,age,cls_num,cls_let,tay:role==="director"?99999:500,inv:[],bot_uses:[],note:"{}",writing:false,on:srvNow()};
-  let r=await sb("sch_users","POST",u);
-  if(!r)return toast("Ошибка регистрации");
-  uL=l;localStorage.setItem("ts_ul",l);bootSchool();
-}
-const SB_URL="https://supabase.co";
-const SB_KEY="sb_publishable_xVz4crCzvH0vEXHH9YW_vg_5UTHQgjr";
-const $=id=>document.getElementById(id);
-const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const isDir=l=>String(l||"").toLowerCase()==="developer";
-const TEACHERS=["Мария Сергеевна","Братков Иван","Елена Викторовна","Соколов Алексей","Ольга Николаевна","Волкова Анна","Дмитрий Андреевич","Морозова Светлана","Кирилл Павлович","Лебедева Татьяна"];
-const rndTeacher=()=>TEACHERS[Math.floor(Math.random()*TEACHERS.length)];
-
-let authM=0,curTab=0,selQtr=1,uL=localStorage.getItem("ts_ul")||"";
-let dbU={},grades=[],hws=[],news=[],cfg={qStart:0,shopOpen:true,shopFrom:10,shopTo:20,minAvg:3.8,rew:{5:120,4:70,3:20,2:-50,1:-100},lunch:"12:30–13:10 • Борщ, пюре с котлетой, компот",pendingQueue:[]};
-let _srvOff=0,srvNow=()=>Date.now()+_srvOff,botSess=null,_schSubTab=0,_chatRoom="class",_readChatCnt=Number(localStorage.getItem("ts_rcnt")||0),_tmpImg="";
-
-function toast(t){let e=$("toast");e.textContent=t;e.style.top="14px";clearTimeout(e._t);e._t=setTimeout(()=>e.style.top="-70px",2600);}
-function openModal(id){$(id).style.display="flex";}
-function closeModal(id){$(id).style.display="none";}
-
-async function sb(path,method="GET",body=null){
-  try{
-    let opt={method,headers:{"apikey":SB_KEY,"Content-Type":"application/json","Prefer":"return=representation"}};
-    if(body)opt.body=JSON.stringify(body);
-    let r=await fetch(SB_URL+"/rest/v1/"+path,opt);
-    let sd=r.headers.get("date");if(sd){let st=Date.parse(sd);if(!isNaN(st))_srvOff=st-Date.now();}
-    if(!r.ok)return null;
-    let txt=await r.text();return txt?JSON.parse(txt):[];
-  }catch(e){return null;}
-}
-
-const Q_DAYS=[7,7,14,7,14,7,7];
-function getCurQtr(){
-  let st=Number(cfg.qStart||0);if(!st)return 1;
-  let days=Math.floor((srvNow()-st)/86400000),acc=0;
-  for(let i=0;i<7;i++){acc+=Q_DAYS[i];if(days<acc)return i+1;}
-  return 7;
-}
-function getSubjs(clsNum){
-  let n=Number(clsNum||1);
-  if(n<=4)return ["Математика","Русский язык","Литературное чтение","Окружающий мир","Английский язык","Музыка","Технология","ИЗО","Физкультура"];
-  if(n<=6)return ["Математика","Русский язык","Литература","История","Биология","География","Английский язык","Музыка","Технология","ИЗО","Физкультура"];
-  if(n<=8)return ["Алгебра","Геометрия","Физика","Информатика","Русский язык","Литература","История","Обществознание","Биология","География","Английский язык","ОБЖ","Технология","Физкультура"];
-  return ["Алгебра","Геометрия","Физика","Химия","Информатика","Русский язык","Литература","История","Обществознание","Биология","География","Английский язык","ОБЖ","Астрономия","Экономика","Черчение","Физкультура"];
-}
-const ageToCls=age=>Math.min(11,Math.max(7,Math.min(17,Number(age||7)))-6);
-
-function setAM(m){authM=m;$("aTab0").classList.toggle("a",m===0);$("aTab1").classList.toggle("a",m===1);$("aNick").style.display=m===1?"block":"none";$("regStep1").style.display="block";$("regStep2").style.display="none";}
-function previewAutoCls(){let a=Number($("aAge").value||7),c=ageToCls(a),lt=$("aLet").value||"А";$("autoClsPrev").textContent="Автоматически: "+c+lt+" класс";}
-
-async function doAuthStep(){
-  let l=$("aLog").value.trim().toLowerCase().replace(/[^a-z0-9_]/g,""),p=$("aPas").value.trim(),nk=$("aNick").value.trim();
-  if(!l||!p)return toast("Введите логин и пароль");
-  let ex=await sb("sch_users?l=eq."+encodeURIComponent(l));
-  if(authM===0){
-    if(!ex||!ex.length)return toast("Аккаунт не найден");
-    if(ex[0].p!==p)return toast("Неверный пароль");
-    uL=l;localStorage.setItem("ts_ul",l);bootSchool();return;
-  }
-  if(!nk)return toast("Введите отображаемое имя");
-  if(ex&&ex.length)return toast("Этот логин уже занят");
-  if(isDir(l)){await createAcc(l,p,nk,17,11,"А","director");return;}
-  $("regStep1").style.display="none";$("regStep2").style.display="block";previewAutoCls();
-}
-async function finishReg(){
-  let l=$("aLog").value.trim().toLowerCase().replace(/[^a-z0-9_]/g,""),p=$("aPas").value.trim(),nk=$("aNick").value.trim(),age=Number($("aAge").value||0);
-  if(age<7||age>17)return toast("Возраст должен быть строго от 7 до 17 лет!");
-  await createAcc(l,p,nk,age,ageToCls(age),$("aLet").value||"А","student");
-}
-async function createAcc(l,p,d,age,cls_num,cls_let,role){
-  let u={l,p,d,role,age,cls_num,cls_let,tay:role==="director"?99999:500,inv:[],bot_uses:[],note:"{}",writing:false,on:srvNow()};
+  let u={l,p,d,role,age,cls_num,cls_let,tay:role==="director"?99999:500,inv:new Array(),bot_uses:new Array(),note:"{}",writing:false,on:srvNow()};
   let r=await sb("sch_users","POST",u);
   if(!r)return toast("Ошибка регистрации");
   uL=l;localStorage.setItem("ts_ul",l);bootSchool();
@@ -176,7 +119,7 @@ async function syncSchool(){
 }
 
 async function processPendingQueue(){
-  let q=Array.isArray(cfg.pendingQueue)?cfg.pendingQueue:[],now=srvNow();
+  let q=Array.isArray(cfg.pendingQueue)?cfg.pendingQueue:new Array(),now=srvNow();
   if(!q.length)return;
   let due=q.filter(x=>now>=Number(x.readyAt||0));
   if(!due.length)return;
@@ -184,7 +127,7 @@ async function processPendingQueue(){
   await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});
   for(let item of due){
     if(item.kind==="hw"){
-      await sb("sch_hw","POST",{id:item.id,cls:item.cls,subj:item.subj,title:item.title,descr:item.descr,done_by:[],created_at:now});
+      await sb("sch_hw","POST",{id:item.id,cls:item.cls,subj:item.subj,title:item.title,descr:item.descr,done_by:new Array(),created_at:now});
       if(item.u_l===uL)toast("📚 Появилось новое ДЗ по предмету «"+item.subj+"»!");
     }else if(item.kind==="grade"){
       let u=dbU[item.u_l]||{},val=String(item.val);
@@ -204,12 +147,12 @@ async function processPendingQueue(){
 async function checkOverdueHw(){
   let me=dbU[uL];if(!me||me.role!=="student")return;
   let myCls=String(me.cls_num)+String(me.cls_let),now=srvNow(),qtr=selQtr||getCurQtr()||1;
-  let overdue=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&!(w.done_by||[]).includes(uL)&&!(w.done_by||[]).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>5*86400000));
+  let overdue=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&!(w.done_by||new Array()).includes(uL)&&!(w.done_by||new Array()).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>5*86400000));
   for(let w of overdue){
     let marker="OVERDUE_"+w.id;
     if(grades.some(g=>g.u_l===uL&&g.tp===marker))continue;
     await sb("sch_grades","POST",{id:"G_"+now+"_"+Math.floor(Math.random()*999),u_l:uL,subj:w.subj,val:"2",weight:1,tp:marker,qtr:Number(qtr),by_who:"Система • Не сдано ДЗ (просрочка > 5 дней)",created_at:now});
-    let arr=(w.done_by||[]).concat(["FAIL_"+uL]);
+    let arr=(w.done_by||new Array()).concat(["FAIL_"+uL]);
     await sb("sch_hw?id=eq."+encodeURIComponent(w.id),"PATCH",{done_by:arr});
   }
 }
@@ -286,7 +229,7 @@ function renderDiary(){
   qTabs+='</div>';
 
   let avgAll=calcAvg(uL,selQtr),qGrades=grades.filter(g=>g.u_l===uL&&Number(g.qtr)===Number(selQtr));
-  let debts=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&!(w.done_by||[]).includes(uL)&&!(w.done_by||[]).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>86400000)).length;
+  let debts=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&!(w.done_by||new Array()).includes(uL)&&!(w.done_by||new Array()).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>86400000)).length;
   let h=qTabs+'<div class="box" style="display:flex;justify-content:space-between;align-items:center"><div><div class="isub">Балл ('+selQtr+' четв.) • Оценок: <b>'+qGrades.length+' шт.</b> • Долгов ДЗ: <b style="color:'+(debts?'var(--bad)':'var(--ok)')+'">'+debts+'</b></div><b style="font-size:20px">'+(avgAll?avgAll.toFixed(2):"—")+'</b></div><div style="text-align:right"><div class="isub">Итог четверти</div><b style="font-size:18px;color:var(--acc)">'+(avgAll?Math.round(avgAll):"—")+'</b></div></div>';
 
   let remarks=news.filter(n=>String(n.id).startsWith("REM_"+uL+"_"));
@@ -298,8 +241,8 @@ function renderDiary(){
   h+='<div class="lbl">Предметы (оценки в ряд по датам • нажмите на предмет)</div>';
   getSubjs(me.cls_num).forEach(s=>{
     let sg=qGrades.filter(g=>g.subj===s).slice().reverse(),savg=calcAvg(uL,selQtr,s);
-    let sDebt=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&w.subj===s&&!(w.done_by||[]).includes(uL)&&!(w.done_by||[]).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>86400000)).length;
-    let sAct=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&w.subj===s&&!(w.done_by||[]).includes(uL)&&!(w.done_by||[]).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)<=86400000)).length;
+    let sDebt=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&w.subj===s&&!(w.done_by||new Array()).includes(uL)&&!(w.done_by||new Array()).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>86400000)).length;
+    let sAct=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&w.subj===s&&!(w.done_by||new Array()).includes(uL)&&!(w.done_by||new Array()).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)<=86400000)).length;
     let row=sg.length?('<div class="grow">'+sg.map(g=>gCell(g)).join("")+'</div>'):'<span class="isub">Нет оценок</span>';
     let tag=sDebt?' <span style="color:var(--bad);font-size:11px">⚠️ Долг ДЗ ('+sDebt+')</span>':sAct?' <span style="color:var(--acc);font-size:11px">📚 ДЗ ('+sAct+')</span>':'';
     h+='<div class="box" style="padding:10px;cursor:pointer" onclick="openSubjCard(\''+esc(s)+'\')"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>'+esc(s)+tag+'</b><span class="pill">'+(savg?savg.toFixed(2):"—")+'</span></div>'+row+'</div>';
@@ -333,7 +276,7 @@ function openSubjCard(subj){
   h+='<div class="lbl">📚 Домашние задания (до 10 последних)</div>';
   if(!shw.length)h+='<div class="box"><span class="isub">ДЗ нет</span></div>';
   shw.forEach(w=>{
-    let done=(w.done_by||[]).includes(uL),failed=(w.done_by||[]).includes("FAIL_"+uL),age=now-Number(w.created_at||0);
+    let done=(w.done_by||new Array()).includes(uL),failed=(w.done_by||new Array()).includes("FAIL_"+uL),age=now-Number(w.created_at||0);
     let dt=new Date(Number(w.created_at||now)).toLocaleDateString("ru-RU",{day:"numeric",month:"short"}),sp=splitImg(w.descr);
     let isDebt=!done&&!failed&&(age>86400000);
     h+='<div class="box" style="border-color:'+(done?'var(--ok)':failed||isDebt?'var(--bad)':'var(--acc)')+'"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+esc(w.title)+' <span class="isub" style="display:inline">('+dt+')</span></b>';
@@ -358,9 +301,9 @@ function openSubmitHw(hwId,subj){
 async function confirmSubmitHw(hwId,subj){
   let ans=($("hwAnsTxt")?.value||"").trim();if(ans.length<2)return toast("Напишите ответ на ДЗ!");
   let w=hws.find(x=>x.id===hwId);if(!w)return;
-  let arr=(w.done_by||[]).filter(x=>x!==uL&&x!=="CHK_"+uL).concat([uL]);
+  let arr=(w.done_by||new Array()).filter(x=>x!==uL&&x!=="CHK_"+uL).concat([uL]);
   await sb("sch_hw?id=eq."+encodeURIComponent(hwId),"PATCH",{done_by:arr});
-  let me=dbU[uL]||{},books=getBooksObj(me);if(!books[subj])books[subj]=[];
+  let me=dbU[uL]||{},books=getBooksObj(me);if(!books[subj])books[subj]=new Array();
   books[subj].push({dt:"ДЗ ("+new Date(srvNow()).toLocaleDateString("ru-RU")+")",t:w.title+" → Ответ: "+ans});
   await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{note:JSON.stringify(books)});
   toast("✅ ДЗ отправлено учителю на проверку!");await syncSchool();openSubjCard(subj);
@@ -370,7 +313,7 @@ function renderLessons(){
   let me=dbU[uL]||{};
   $("hdrTitle").textContent="🎓 Уроки и Классы";$("hdrRight").innerHTML='<span class="pill">'+esc(me.cls_num+me.cls_let)+'</span>';
   if(botSess){paintBotLesson();return;}
-  let now=srvNow(),uses=(me.bot_uses||[]).filter(t=>now-Number(t)<25*3600000),left=Math.max(0,2-uses.length);
+  let now=srvNow(),uses=(me.bot_uses||new Array()).filter(t=>now-Number(t)<25*3600000),left=Math.max(0,2-uses.length);
   let h='<div class="box"><h3>🤖 Урок с ИИ-учителем</h3><p class="isub" style="margin:4px 0 8px">Длительность: <b>7–11 мин</b> • Доступно уроков за 25 ч: <b>'+left+' из 2</b></p><button class="btn" onclick="startBotLesson()">🚀 Начать урок с ботом</button></div>';
   let live=cfg.liveLesson;
   if(live&&live.cls===(me.cls_num+me.cls_let)){
@@ -384,7 +327,7 @@ function renderLessons(){
 
 async function startBotLesson(){
   let me=dbU[uL]||{},now=srvNow(),myCls=String(me.cls_num)+String(me.cls_let);
-  let uses=(me.bot_uses||[]).filter(t=>now-Number(t)<25*3600000);
+  let uses=(me.bot_uses||new Array()).filter(t=>now-Number(t)<25*3600000);
   if(uses.length>=2&&!isDir(uL))return toast("⏳ Лимит: 2 урока у бота в 25 часов исчерпан!");
   uses.push(now);await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{bot_uses:uses});
   let subjs=getSubjs(me.cls_num),subj=subjs[Math.floor(Math.random()*subjs.length)],top=pickTopic(subj),tName=rndTeacher();
@@ -415,7 +358,7 @@ function tickBotLesson(){
     if(botSess.subjCount>=1){
       let me=dbU[uL]||{},cls=String(me.cls_num)+String(me.cls_let);
       botSess.log.push("📚 Домашнее задание задано — появится в дневнике через 2 минуты!");
-      let q=Array.isArray(cfg.pendingQueue)?cfg.pendingQueue:[];
+      let q=Array.isArray(cfg.pendingQueue)?cfg.pendingQueue:new Array();
       q.push({kind:"hw",id:"HW_"+now,u_l:uL,cls,subj:botSess.subj,title:botSess.tName+": "+botSess.top.t,descr:botSess.top.hw,readyAt:now+120000});
       cfg.pendingQueue=q;sb("sch_cfg?id=eq.main","PATCH",{data:cfg});paintBotLesson();
     }
@@ -427,150 +370,98 @@ function tickBotLesson(){
   }
   if(left<=0)finishBotLesson(botSess.answered?"5":null,"Не выполнен опрос на уроке");
 }
-
 function paintBotLesson(){
   if(!botSess)return;
-  let me=dbU[uL]||{},inv=Array.isArray(me.inv)?me.inv:[];
-  let h='<div class="box" style="border-color:var(--acc)"><div style="display:flex;justify-content:space-between"><b>👨‍🏫 '+esc(botSess.subj)+' • '+esc(botSess.mode)+'</b><span class="pill" id="botTimer">--:--</span></div>';
-  h+='<div style="max-height:175px;overflow-y:auto;margin:8px 0;font-size:13px;line-height:1.4">'+botSess.log.map(x=>'<div style="margin-bottom:5px">'+esc(x)+'</div>').join("")+'</div></div>';
-  if(!botSess.copied)h+='<div class="box"><div class="lbl" style="margin-top:0">📓 Тетрадь (оценка за тетрадь не ставится)</div><textarea id="botNoteIn" rows="2" placeholder="Пишите сюда..." oninput="if(botSess)botSess.lastAct=srvNow()"></textarea><button class="btn" onclick="checkBotNote()">✍️ Записать в тетрадь</button></div>';
-  else if(!botSess.answered)h+='<div class="box"><div class="lbl" style="margin-top:0">❓ Задание на оценку: '+esc(botSess.top.q)+'</div><input id="botAnsIn" placeholder="Ваш ответ..."><div class="r"><button class="btn" onclick="checkBotAns()">Ответить</button>'+(botSess.canPeek?'<button class="t" style="flex:none" onclick="openNotebooks()">📓 Тетрадь</button>':'')+(inv.includes("cheat")?'<button class="t" style="flex:none" onclick="useCheat()">📄 Шпаргалка</button>':'')+'</div></div>';
-  h+='<div class="r">'+(inv.includes("paper")?'<button class="t" onclick="throwPaper()">🧻 Бумажка</button>':'')+'<button class="t" style="color:var(--bad)" onclick="finishBotLesson(\'2\',\'Сбежал с урока\')">Сбежать с урока (2)</button></div>';
+  let me=dbU[uL]||{},inv=Array.isArray(me.inv)?me.inv:new Array();
+  let h="<div class='box' style='border-color:var(--acc)'><div style='display:flex;justify-content:space-between'><b>👨‍🏫 "+esc(botSess.subj)+" • "+esc(botSess.mode)+"</b><span class='pill' id='botTimer'>--:--</span></div>";
+  h+="<div style='max-height:175px;overflow-y:auto;margin:8px 0;font-size:13px;line-height:1.4'>"+botSess.log.map(x=>"<div style='margin-bottom:5px'>"+esc(x)+"</div>").join("")+"</div></div>";
+  if(!botSess.copied)h+="<div class='box'><div class='lbl' style='margin-top:0'>📓 Тетрадь (оценка не ставится)</div><textarea id='botNoteIn' rows='2' placeholder='Пишите сюда...' oninput='if(botSess)botSess.lastAct=srvNow()'></textarea><button class='btn' onclick='checkBotNote()'>✍️ Записать в тетрадь</button></div>";
+  else if(!botSess.answered)h+="<div class='box'><div class='lbl' style='margin-top:0'>❓ Задание на оценку: "+esc(botSess.top.q)+"</div><input id='botAnsIn' placeholder='Ваш ответ...'><div class='r'><button class='btn' onclick='checkBotAns()'>Ответить</button>"+(botSess.canPeek?"<button class='t' style='flex:none' onclick='openNotebooks()'>📓 Тетрадь</button>":"")+(inv.includes("cheat")?"<button class='t' style='flex:none' onclick='useCheat()'>📄 Шпаргалка</button>":"")+"</div></div>";
+  h+="<div class='r'>"+(inv.includes("paper")?"<button class='t' onclick='throwPaper()'>🧻 Бумажка</button>":"")+"<button class='t' style='color:var(--bad)' onclick='finishBotLesson(\"2\",\"Сбежал с урока\")'>Сбежать (2)</button></div>";
   $("mainView").innerHTML=h;
 }
 async function checkBotNote(){
-  let txt=($("botNoteIn")?.value||"").trim();if(txt.length<5)return toast("Слишком мало написано в тетради!");
-  let me=dbU[uL]||{},books=getBooksObj(me);if(!books[botSess.subj])books[botSess.subj]=[];
+  let txt=($("botNoteIn")?.value||"").trim();if(txt.length<5)return toast("Мало написано!");
+  let me=dbU[uL]||{},books=getBooksObj(me);if(!books[botSess.subj])books[botSess.subj]=new Array();
   books[botSess.subj].push({dt:new Date(srvNow()).toLocaleDateString("ru-RU"),t:txt});
   await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{note:JSON.stringify(books)});
-  botSess.copied=true;botSess.lastAct=srvNow();botSess.log.push("✅ Конспект сохранён в тетрадь! Теперь ответьте на вопрос.");paintBotLesson();
+  botSess.copied=true;botSess.lastAct=srvNow();botSess.log.push("✅ Конспект сохранён! Ответьте на вопрос.");paintBotLesson();
 }
 function useCheat(){toast("📄 Подсказка: "+botSess.top.a);}
 async function throwPaper(){
-  let me=dbU[uL]||{},inv=(me.inv||[]).filter(x=>x!=="paper");
+  let me=dbU[uL]||{},inv=(me.inv||new Array()).filter(x=>x!=="paper");
   await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{inv});
-  if(Math.random()<0.5){botSess.log.push("🧻 Класс рассмеялся, учитель не заметил (+50 Tay)!");await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{tay:Number(me.tay||0)+50});}
-  else{botSess.log.push("💢 Учитель поймал вас с бумажкой! Вес оценки снижен.");botSess.w=1.0;}
+  if(Math.random()<0.5){botSess.log.push("🧻 Класс рассмеялся (+50 Tay)!");await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{tay:Number(me.tay||0)+50});}
+  else{botSess.log.push("💢 Учитель поймал с бумажкой!");botSess.w=1.0;}
   paintBotLesson();
 }
-function checkBotAns(){
-  let ans=($("botAnsIn")?.value||"").trim().toLowerCase();if(!ans)return;
-  botSess.answered=true;finishBotLesson(ans===String(botSess.top.a).toLowerCase()?"5":"3","Неправильный ответ на уроке");
-}
+function checkBotAns(){let ans=($("botAnsIn")?.value||"").trim().toLowerCase();if(!ans)return;botSess.answered=true;finishBotLesson(ans===String(botSess.top.a).toLowerCase()?"5":"3","Неправильный ответ");}
 async function finishBotLesson(val,rsn=""){
   let s=botSess;botSess=null;clearInterval(window._botTick);if(!s)return;
-  let me=dbU[uL]||{},qtr=selQtr||getCurQtr()||1,myCls=String(me.cls_num)+String(me.cls_let),now=srvNow();
-  let stk=addLessonToStreak(uL);
+  let me=dbU[uL]||{},qtr=selQtr||getCurQtr()||1,myCls=String(me.cls_num)+String(me.cls_let),now=srvNow(),stk=addLessonToStreak(uL);
   if(s.mode==="Контрольная работа")await postAutoNews("Контрольная "+myCls,"В "+myCls+" классе прошла контрольная работа по предмету «"+s.subj+"»! Результаты скоро появятся в электронном дневнике!");
   if(!val){toast("🎓 Урок окончен! 🔥 Стрик: "+stk);await syncSchool();goTab(0);return;}
-  let q=Array.isArray(cfg.pendingQueue)?cfg.pendingQueue:[];
+  let q=Array.isArray(cfg.pendingQueue)?cfg.pendingQueue:new Array();
   q.push({kind:"grade",id:"G_"+now+"_"+uL,u_l:uL,subj:s.subj,val,w:s.w,mode:s.mode,qtr:Number(qtr),tName:s.tName,rsn,readyAt:now+120000});
   cfg.pendingQueue=q;await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});
   toast("⏳ "+s.tName+" забрал(а) работу (оценка через 2 мин на сервере) • 🔥 Стрик: "+stk);goTab(0);
 }
 function openTeacherDesk(){
   let clsOpts="",todayStr=new Date(srvNow()).toISOString().slice(0,10);
-  for(let c=1;c<=11;c++)["А","Б","В","Г"].forEach(l=>clsOpts+='<option value="'+c+l+'">'+c+l+' класс</option>');
-  let h='<h3>👨‍🏫 Пульт Учителя / Директора</h3><div class="box"><div class="lbl" style="margin-top:0">1. Класс и предмет</div><div class="r"><select id="tdCls" style="margin:0" onchange="updTdSubjs()">'+clsOpts+'</select><select id="tdSubj" style="margin:0"></select></div>';
-  h+='<div class="lbl">2. Подсказки</div><div class="r"><button class="t" onclick="genTdHint(\'c\')">💡 Тема</button><button class="t" onclick="genTdHint(\'q\')">🧮 Пример</button><button class="t" onclick="genTdHint(\'hw\')">📚 ДЗ</button></div><textarea id="tdText" rows="3" placeholder="Текст урока..."></textarea><div class="r"><button class="btn" onclick="startLiveLesson()">🔴 Начать урок</button><button class="t" onclick="forceWriteAll()">✍️ Заставить писать</button></div></div>';
-  h+='<div class="box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div class="lbl" style="margin:0">3. Журнал, даты и замечания</div><button class="t" style="flex:none;padding:4px 9px;font-size:11px" onclick="syncSchool().then(paintTdStuds)">🔄 Обновить</button></div>';
-  h+='<div class="r"><select id="tdVal" style="margin:0"><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option><option value="Н">Н</option><option value="П">П</option></select><select id="tdW" style="margin:0"><option value="1">Урок (×1)</option><option value="1.5">Самост. (×1.5)</option><option value="2">Контр. (×2)</option></select></div><input id="tdDate" type="date" value="'+todayStr+'"><div id="tdStuds"></div></div>';
-  h+='<button class="t" style="width:100%" onclick="endLiveLesson()">⏹ Завершить живой урок</button>';
-  $("mainView").innerHTML=h;updTdSubjs();
+  for(let c=1;c<=11;c++)["А","Б","В","Г"].forEach(l=>clsOpts+="<option value='"+c+l+"'>"+c+l+" класс</option>");
+  let h="<h3>👨‍🏫 Пульт Учителя / Директора</h3><div class='box'><div class='lbl' style='margin-top:0'>1. Класс и предмет</div><div class='r'><select id='tdCls' style='margin:0' onchange='updTdSubjs()'>"+clsOpts+"</select><select id='tdSubj' style='margin:0'></select></div>";
+  h+="<div class='lbl'>2. Подсказки</div><div class='r'><button class='t' onclick='genTdHint(\"c\")'>💡 Тема</button><button class='t' onclick='genTdHint(\"q\")'>🧮 Пример</button><button class='t' onclick='genTdHint(\"hw\")'>📚 ДЗ</button></div><textarea id='tdText' rows='3' placeholder='Текст урока...'></textarea><div class='r'><button class='btn' onclick='startLiveLesson()'>🔴 Начать урок</button><button class='t' onclick='forceWriteAll()'>✍️ Заставить писать</button></div></div>";
+  h+="<div class='box'><div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px'><div class='lbl' style='margin:0'>3. Журнал, даты и замечания</div><button class='t' style='flex:none;padding:4px 9px;font-size:11px' onclick='syncSchool().then(paintTdStuds)'>🔄 Обновить</button></div>";
+  h+="<div class='r'><select id='tdVal' style='margin:0'><option value='5'>5</option><option value='4'>4</option><option value='3'>3</option><option value='2'>2</option><option value='1'>1</option><option value='Н'>Н</option><option value='П'>П</option></select><select id='tdW' style='margin:0'><option value='1'>Урок (×1)</option><option value='1.5'>Самост. (×1.5)</option><option value='2'>Контр. (×2)</option></select></div><input id='tdDate' type='date' value='"+todayStr+"'><div id='tdStuds'></div></div>";
+  $("mainView").innerHTML=h+"<button class='t' style='width:100%' onclick='endLiveLesson()'>⏹ Завершить живой урок</button>";updTdSubjs();
   clearInterval(window._tdLiveLoop);window._tdLiveLoop=setInterval(()=>{if($("tdStuds"))syncSchool().then(paintTdStuds);else clearInterval(window._tdLiveLoop);},2500);
 }
-function updTdSubjs(){let cls=$("tdCls")?.value||"1А";$("tdSubj").innerHTML=getSubjs(parseInt(cls)).map(s=>'<option value="'+s+'">'+s+'</option>').join("");paintTdStuds();}
+function updTdSubjs(){let cls=$("tdCls")?.value||"1А";$("tdSubj").innerHTML=getSubjs(parseInt(cls)).map(s=>"<option value='"+s+"'>"+s+"</option>").join("");paintTdStuds();}
 function genTdHint(k){let top=pickTopic($("tdSubj").value);$("tdText").value=k==="c"?("Тема: "+top.t+"\nКонспект: "+top.c):k==="q"?("Задание: "+top.q):("ДЗ: "+top.hw);}
-async function startLiveLesson(){let cls=$("tdCls").value,subj=$("tdSubj").value,txt=$("tdText").value.trim();cfg.liveLesson={cls,subj,by:(dbU[uL]&&dbU[uL].d)||uL,task:txt||"Слушаем объяснение учителя",force:false};await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("🔴 Урок запущен для "+cls);}
-async function forceWriteAll(){let cls=$("tdCls").value,subj=$("tdSubj").value,txt=$("tdText").value.trim()||"Перепишите тему урока в тетрадь!";cfg.liveLesson={cls,subj,by:(dbU[uL]&&dbU[uL].d)||uL,task:txt,force:true};await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("✍️ Отправлено классу!");}
+async function startLiveLesson(){let cls=$("tdCls").value,subj=$("tdSubj").value,txt=$("tdText").value.trim();cfg.liveLesson={cls,subj,by:(dbU[uL]&&dbU[uL].d)||uL,task:txt||"Слушаем учителя",force:false};await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("🔴 Урок запущен!");}
+async function forceWriteAll(){let cls=$("tdCls").value,subj=$("tdSubj").value,txt=$("tdText").value.trim()||"Пишем в тетрадь!";cfg.liveLesson={cls,subj,by:(dbU[uL]&&dbU[uL].d)||uL,task:txt,force:true};await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("✍️ Отправлено!");}
 async function endLiveLesson(){let live=cfg.liveLesson,w=Number($("tdW")?.value||1);if(live&&(w===2||String(live.task||"").toLowerCase().includes("контрольн")))await postAutoNews("Контрольная "+live.cls,"В "+live.cls+" классе прошла контрольная работа по предмету «"+live.subj+"»! Результаты скоро появятся в электронном дневнике!");cfg.liveLesson=null;await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("🔔 Урок завершён");goTab(1);}
-function paintTdStuds(){
-  let cls=$("tdCls")?.value||"1А",subj=$("tdSubj")?.value||"",box=$("tdStuds");if(!box)return;
-  let list=Object.values(dbU).filter(u=>u&&u.role==="student"&&(u.cls_num+u.cls_let)===cls);
-  box.innerHTML=list.map(u=>{let books=getBooksObj(u),arr=books[subj]||[],lastRec=arr.length?arr[arr.length-1].t:"",st=u.writing?"✍️ пишет...":lastRec?"✅ сдал тетрадь":"💤 бездействует";return '<div class="item" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between"><b>'+esc(u.d)+' <span class="isub" style="display:inline">('+st+')</span></b><div style="display:flex;gap:4px"><button class="t" style="padding:4px 7px;font-size:11px" onclick="giveRemark(\''+u.l+'\',0)">⚠️</button><button class="t" style="padding:4px 7px;font-size:11px" onclick="giveRemark(\''+u.l+'\',1)">🌟</button><button class="btn" style="width:auto;padding:4px 10px;font-size:12px" onclick="putGrade(\''+u.l+'\')">Оценка</button></div></div>'+(lastRec?'<div class="isub" style="margin-top:4px;color:var(--txt)">📓 '+esc(lastRec)+'</div>':'')+'</div>';}).join("")||'<div class="isub">В этом классе нет учеников</div>';
-}
-async function giveRemark(stLogin,isPraise){let txt=prompt(isPraise?"Текст похвалы:":"Текст замечания:");if(!txt)return;let myNick=(dbU[uL]&&dbU[uL].d)||uL,now=srvNow();await sb("sch_news","POST",{id:"REM_"+stLogin+"_"+now,title:(isPraise?"🌟 Похвала от ":"⚠️ Замечание от ")+myNick,body:txt,auto_tp:Boolean(isPraise),created_at:now});toast("Сохранено в дневник!");await syncSchool();}
+function paintTdStuds(){let cls=$("tdCls")?.value||"1А",subj=$("tdSubj")?.value||"",box=$("tdStuds");if(!box)return;let list=Object.values(dbU).filter(u=>u&&u.role==="student"&&(u.cls_num+u.cls_let)===cls);box.innerHTML=list.map(u=>{let books=getBooksObj(u),arr=books[subj]||new Array(),lastRec=arr.length?arr[arr.length-1].t:"",st=u.writing?"✍️ пишет...":lastRec?"✅ сдал тетрадь":"💤 бездействует";return "<div class='item' style='flex-direction:column;align-items:stretch'><div style='display:flex;justify-content:space-between'><b>"+esc(u.d)+" <span class='isub' style='display:inline'>("+st+")</span></b><div style='display:flex;gap:4px'><button class='t' style='padding:4px 7px;font-size:11px' onclick='giveRemark(\""+u.l+"\",0)'>⚠️</button><button class='t' style='padding:4px 7px;font-size:11px' onclick='giveRemark(\""+u.l+"\",1)'>🌟</button><button class='btn' style='width:auto;padding:4px 10px;font-size:12px' onclick='putGrade(\""+u.l+"\")'>Оценка</button></div></div>"+(lastRec?"<div class='isub' style='margin-top:4px;color:var(--txt)'>📓 "+esc(lastRec)+"</div>":"")+"</div>";}).join("")||"<div class='isub'>В классе нет учеников</div>";}
+async function giveRemark(stLogin,isPraise){let txt=prompt(isPraise?"Текст похвалы:":"Текст замечания:");if(!txt)return;let myNick=(dbU[uL]&&dbU[uL].d)||uL,now=srvNow();await sb("sch_news","POST",{id:"REM_"+stLogin+"_"+now,title:(isPraise?"🌟 Похвала от ":"⚠️ Замечание от ")+myNick,body:txt,auto_tp:Boolean(isPraise),created_at:now});toast("Сохранено!");await syncSchool();}
 async function putGrade(stLogin){let subj=$("tdSubj").value,val=$("tdVal").value,w=Number($("tdW").value||1),qtr=selQtr||getCurQtr()||1,tp=w===2?"Контрольная":w===1.5?"Самостоятельная":"Урок",dtVal=$("tdDate")?.value,ts=dtVal?Date.parse(dtVal+"T12:00:00"):srvNow(),myNick=(dbU[uL]&&dbU[uL].d)||uL,rsn=["3","2","1","Н","П"].includes(val)?(myNick+" • Выставлено учителем на уроке"):myNick;await sb("sch_grades","POST",{id:"G_"+srvNow()+"_"+Math.floor(Math.random()*99),u_l:stLogin,subj,val:String(val),weight:w,tp,qtr:Number(qtr),by_who:rsn,created_at:ts||srvNow()});let st=dbU[stLogin];if(st&&cfg.rew&&cfg.rew[val])await sb("sch_users?l=eq."+encodeURIComponent(stLogin),"PATCH",{tay:Math.max(0,Number(st.tay||0)+Number(cfg.rew[val]))});toast("✅ Выставлено: "+val);await syncSchool();paintTdStuds();}
-function openLiveStudent(){let live=cfg.liveLesson;if(!live)return renderLessons();$("mainView").innerHTML='<div class="box" style="border-color:var(--ok)"><h3>🔴 Урок: '+esc(live.subj)+'</h3><p class="isub">Учитель: '+esc(live.by)+'</p><div class="box" style="margin-top:8px;background:var(--card)">'+esc(live.task)+'</div></div><div class="box"><div class="lbl" style="margin-top:0">📓 Ваша тетрадь</div><textarea id="stLiveNote" rows="3" placeholder="Пишите сюда..." oninput="sb(\'sch_users?l=eq.\'+encodeURIComponent(uL),\'PATCH\',{writing:true})"></textarea><button class="btn" onclick="saveLiveNote()">✍️ Записать в тетрадь</button></div><button class="t" style="width:100%" onclick="renderLessons()">Назад</button>';}
-async function saveLiveNote(){let txt=$("stLiveNote").value.trim(),live=cfg.liveLesson;if(!txt||!live)return;let me=dbU[uL]||{},books=getBooksObj(me);if(!books[live.subj])books[live.subj]=[];books[live.subj].push({dt:new Date(srvNow()).toLocaleDateString("ru-RU"),t:txt});await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{note:JSON.stringify(books),writing:false});toast("✅ Записано в тетрадь!");}
-function pickSchImg(inp,pid){let f=inp.files&&inp.files[0];if(!f)return;let rd=new FileReader();rd.onload=e=>{let im=new Image();im.onload=()=>{let c=document.createElement("canvas"),k=Math.min(1,500/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);_tmpImg=c.toDataURL("image/jpeg",0.7);if($(pid))$(pid).innerHTML='<img src="'+_tmpImg+'" style="max-width:100%;border-radius:8px;margin-top:6px">';};im.src=e.target.result;};rd.readAsDataURL(f);}
+function openLiveStudent(){let live=cfg.liveLesson;if(!live)return renderLessons();$("mainView").innerHTML="<div class='box' style='border-color:var(--ok)'><h3>🔴 Урок: "+esc(live.subj)+"</h3><p class='isub'>Учитель: "+esc(live.by)+"</p><div class='box' style='margin-top:8px'>"+esc(live.task)+"</div></div><div class='box'><div class='lbl' style='margin-top:0'>📓 Тетрадь</div><textarea id='stLiveNote' rows='3' placeholder='Пишите сюда...' oninput='sb(\"sch_users?l=eq.\"+encodeURIComponent(uL),\"PATCH\",{writing:true})'></textarea><button class='btn' onclick='saveLiveNote()'>✍️ Записать</button></div><button class='t' style='width:100%' onclick='renderLessons()'>Назад</button>";}
+async function saveLiveNote(){let txt=$("stLiveNote").value.trim(),live=cfg.liveLesson;if(!txt||!live)return;let me=dbU[uL]||{},books=getBooksObj(me);if(!books[live.subj])books[live.subj]=new Array();books[live.subj].push({dt:new Date(srvNow()).toLocaleDateString("ru-RU"),t:txt});await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{note:JSON.stringify(books),writing:false});toast("✅ Записано!");}
+function pickSchImg(inp,pid){let f=inp.files&&inp.files[0];if(!f)return;let rd=new FileReader();rd.onload=e=>{let im=new Image();im.onload=()=>{let c=document.createElement("canvas"),k=Math.min(1,480/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);_tmpImg=c.toDataURL("image/jpeg",0.7);if($(pid))$(pid).innerHTML="<img src='"+_tmpImg+"' style='max-width:100%;border-radius:8px;margin-top:6px'>";};im.src=e.target.result;};rd.readAsDataURL(f);}
 function renderSchool(){
   let me=dbU[uL]||{},isStaff=["director","vice","teacher"].includes(me.role)||isDir(uL),allChat=news.filter(n=>String(n.id).startsWith("CHAT_")),unr=Math.max(0,allChat.length-_readChatCnt);
-  $("hdrTitle").textContent="🏫 Школа";$("hdrRight").innerHTML='<span class="pill">'+(getCurQtr()||1)+' четв.</span>';
-  let h='<div class="r"><button class="t'+(_schSubTab===0?' a':'')+'" onclick="_schSubTab=0;renderSchool()">📰 Новости</button><button class="t'+(_schSubTab===3?' a':'')+'" onclick="_schSubTab=3;_readChatCnt='+allChat.length+';localStorage.setItem(\'ts_rcnt\',\''+allChat.length+'\');renderSchool()">💬 Чаты'+(unr?' ('+unr+')':'')+'</button><button class="t'+(_schSubTab===1?' a':'')+'" onclick="_schSubTab=1;renderSchool()">🍽 Обеды</button><button class="t'+(_schSubTab===2?' a':'')+'" onclick="_schSubTab=2;renderSchool()">🏆 Топ</button></div>';
+  $("hdrTitle").textContent="🏫 Школа";$("hdrRight").innerHTML="<span class='pill'>"+(getCurQtr()||1)+" четв.</span>";
+  let h="<div class='r'><button class='t"+(_schSubTab===0?" a":"")+"' onclick='_schSubTab=0;renderSchool()'>📰 Новости</button><button class='t"+(_schSubTab===3?" a":"")+"' onclick='_schSubTab=3;_readChatCnt="+allChat.length+";localStorage.setItem(\"ts_rcnt\",\""+allChat.length+"\");renderSchool()'>💬 Чаты"+(unr?" ("+unr+")":"")+"</button><button class='t"+(_schSubTab===1?" a":"")+"' onclick='_schSubTab=1;renderSchool()'>🍽 Обеды</button><button class='t"+(_schSubTab===2?" a":"")+"' onclick='_schSubTab=2;renderSchool()'>🏆 Топ</button></div>";
   if(_schSubTab===3){
-    h+='<div class="r"><button class="t'+(_chatRoom==="class"?' a':'')+'" onclick="_chatRoom=\'class\';renderSchool()">🏫 Классный чат</button><button class="t'+(_chatRoom==="stud"?' a':'')+'" onclick="_chatRoom=\'stud\';renderSchool()">🎒 Чат учеников</button></div><div class="box" style="max-height:260px;overflow-y:auto">';
-    let msgs=allChat.filter(n=>String(n.id).startsWith("CHAT_"+_chatRoom+"_")).slice().reverse();
-    msgs.forEach(m=>{let canDel=isStaff||m.title===me.d,dt=new Date(Number(m.created_at||srvNow())).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});h+='<div style="padding:6px 0;border-bottom:1px solid var(--brd)"><div style="display:flex;justify-content:space-between;font-size:12px"><b>'+esc(m.title)+' <span class="isub" style="display:inline">'+dt+'</span></b><div><span style="cursor:pointer;margin-right:8px" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+esc(m.body)+'\');toast(\'📋 Скопировано\')">📋</span>'+(canDel?'<span style="cursor:pointer;color:var(--bad)" onclick="sb(\'sch_news?id=eq.'+m.id+'\',\'DELETE\').then(()=>syncSchool())">🗑</span>':'')+'</div></div><div style="font-size:13px;margin-top:2px">'+esc(m.body)+'</div></div>';});
-    if(!msgs.length)h+='<div class="isub" style="text-align:center">Сообщений пока нет</div>';
-    $("mainView").innerHTML=h+'</div><div class="r"><input id="schChatIn" placeholder="Написать в чат..." style="margin:0"><button class="btn" style="width:auto" onclick="sendSchChat()">➤</button></div>';return;
+    h+="<div class='r'><button class='t"+(_chatRoom==="class"?" a":"")+"' onclick='_chatRoom=\"class\";renderSchool()'>🏫 Классный</button><button class='t"+(_chatRoom==="stud"?" a":"")+"' onclick='_chatRoom=\"stud\";renderSchool()'>🎒 Ученики</button></div><div class='box' style='max-height:250px;overflow-y:auto'>";
+    allChat.filter(n=>String(n.id).startsWith("CHAT_"+_chatRoom+"_")).slice().reverse().forEach(m=>{let canDel=isStaff||m.title===me.d,dt=new Date(Number(m.created_at||srvNow())).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});h+="<div style='padding:5px 0;border-bottom:1px solid var(--brd)'><div style='display:flex;justify-content:space-between;font-size:12px'><b>"+esc(m.title)+" <span class='isub' style='display:inline'>"+dt+"</span></b><div><span style='cursor:pointer;margin-right:8px' onclick='navigator.clipboard&&navigator.clipboard.writeText(\""+esc(m.body)+"\");toast(\"📋 Скопировано\")'>📋</span>"+(canDel?"<span style='cursor:pointer;color:var(--bad)' onclick='sb(\"sch_news?id=eq."+m.id+"\",\"DELETE\").then(()=>syncSchool())'>🗑</span>":"")+"</div></div><div style='font-size:13px;margin-top:2px'>"+esc(m.body)+"</div></div>";});
+    $("mainView").innerHTML=h+"</div><div class='r'><input id='schChatIn' placeholder='Сообщение...' style='margin:0'><button class='btn' style='width:auto' onclick='sendSchChat()'>➤</button></div>";return;
   }
-  if(_schSubTab===0){
-    let feed=news.filter(n=>!String(n.id).startsWith("CHAT_")&&!String(n.id).startsWith("REM_"));
-    h+=feed.map(n=>{let sp=splitImg(n.body),dt=new Date(Number(n.created_at||srvNow())).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});return '<div class="box"><div style="display:flex;justify-content:space-between"><b>'+esc(n.title)+'</b><div><span class="isub" style="display:inline;margin-right:6px">'+dt+'</span>'+(isStaff?'<span style="cursor:pointer;color:var(--bad)" onclick="sb(\'sch_news?id=eq.'+n.id+'\',\'DELETE\').then(()=>syncSchool())">🗑</span>':'')+'</div></div><p class="isub" style="margin-top:5px;color:var(--txt)">'+esc(sp.t)+'</p>'+(sp.img?'<img src="'+sp.img+'" style="max-width:100%;border-radius:8px;margin-top:6px">':'')+'</div>';}).join("")||'<div class="isub" style="text-align:center;padding:20px">Новостей пока нет</div>';
-  }else if(_schSubTab===1)h+='<div class="box"><h3>🍽 Расписание обедов</h3><p style="margin-top:8px;font-size:14px">'+esc(cfg.lunch)+'</p></div>';
-  else h+=Object.values(dbU).filter(u=>u&&u.role==="student").map(u=>({u,avg:calcAvg(u.l)})).sort((a,b)=>b.avg-a.avg).map((x,i)=>'<div class="item"><b>#'+(i+1)+'</b><div class="imeta"><div class="iname">'+esc(x.u.d)+' <span class="pill" style="font-size:10px">'+x.u.cls_num+x.u.cls_let+'</span></div><div class="isub">💰 '+Number(x.u.tay||0)+' Tay</div></div><span class="pill">'+(x.avg?x.avg.toFixed(2):"—")+'</span></div>').join("");
+  if(_schSubTab===0)news.filter(n=>!String(n.id).startsWith("CHAT_")&&!String(n.id).startsWith("REM_")).forEach(n=>{let sp=splitImg(n.body),dt=new Date(Number(n.created_at||srvNow())).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});h+="<div class='box'><div style='display:flex;justify-content:space-between'><b>"+esc(n.title)+"</b><div><span class='isub' style='display:inline;margin-right:6px'>"+dt+"</span>"+(isStaff?"<span style='cursor:pointer;color:var(--bad)' onclick='sb(\"sch_news?id=eq."+n.id+"\",\"DELETE\").then(()=>syncSchool())'>🗑</span>":"")+"</div></div><p class='isub' style='margin-top:4px;color:var(--txt)'>"+esc(sp.t)+"</p>"+(sp.img?"<img src='"+sp.img+"' style='max-width:100%;border-radius:8px;margin-top:5px'>":"")+"</div>";});
+  else if(_schSubTab===1)h+="<div class='box'><h3>🍽 Обеды</h3><p style='margin-top:6px;font-size:14px'>"+esc(cfg.lunch)+"</p></div>";
+  else Object.values(dbU).filter(u=>u&&u.role==="student").map(u=>({u,avg:calcAvg(u.l)})).sort((a,b)=>b.avg-a.avg).forEach((x,i)=>h+="<div class='item'><b>#"+(i+1)+"</b><div class='imeta'><div class='iname'>"+esc(x.u.d)+" <span class='pill' style='font-size:10px'>"+x.u.cls_num+x.u.cls_let+"</span></div><div class='isub'>💰 "+Number(x.u.tay||0)+" Tay</div></div><span class='pill'>"+(x.avg?x.avg.toFixed(2):"—")+"</span></div>");
   $("mainView").innerHTML=h;
 }
 async function sendSchChat(){let txt=($("schChatIn")?.value||"").trim();if(!txt)return;let me=dbU[uL]||{};await sb("sch_news","POST",{id:"CHAT_"+_chatRoom+"_"+srvNow(),title:me.d||uL,body:txt,auto_tp:false,created_at:srvNow()});$("schChatIn").value="";await syncSchool();}
 function renderShop(){
   let me=dbU[uL]||{},avg=calcAvg(uL),hr=new Date(srvNow()).getHours(),isOpen=cfg.shopOpen&&(hr>=Number(cfg.shopFrom||10)&&hr<Number(cfg.shopTo||20))||isDir(uL),minA=Number(cfg.minAvg||3.8),goodAvg=(avg>=minA)||isDir(uL),si=getStreakInfo(uL);
-  $("hdrTitle").textContent="🛒 Новогодний магазин";$("hdrRight").innerHTML='<span class="pill">💰 '+Number(me.tay||0)+'</span>';
-  let h='<div class="box"><div>Часы: <b>'+Number(cfg.shopFrom||10)+':00–'+Number(cfg.shopTo||20)+':00</b> • '+(isOpen?'<span style="color:var(--ok)">Открыт</span>':'<span style="color:var(--bad)">Закрыт</span>')+'</div><div class="isub" style="margin-top:4px">Мин. балл: <b>'+minA.toFixed(1)+'</b> • 🔥 Стрик: <b>'+si.stk+'</b> (Скидка: <b>'+si.disc+'%</b>)</div></div>';
-  [{id:"santa",n:"🎅 Шапка Санты",d:"Праздничный аксессуар",p:400},{id:"tree",n:"🎄 Ёлочный салют",d:"Новогодний эффект",p:350},{id:"snow",n:"❄️ Иммунитет от Н-ки",d:"Защита от пропуска",p:550},{id:"gift",n:"🎁 Тайный подарок",d:"Откройте в Инвентаре (100–1000 Tay)",p:500},{id:"coffee",n:"☕ Какао бодрости",d:"+100 Tay при использовании",p:300},{id:"cheat",n:"📄 Шпаргалка",d:"Подсказка ответа на уроке",p:250},{id:"paper",n:"🧻 Бумажка",d:"Кинуть в учителя",p:150},{id:"anti2",n:"🛡️ Анти-Двойка",d:"Превращает 2 или 1 в 3",p:600},{id:"vip",n:"👑 Статус Отличника",d:"Золотой бейдж",p:1200}].forEach(it=>{let fp=Math.max(50,Math.round(it.p*(100-si.disc)/100));h+='<div class="item"><div class="imeta"><div class="iname">'+it.n+'</div><div class="isub">'+it.d+'</div></div><button class="btn" style="width:auto;padding:7px 11px;font-size:12px" onclick="buySchItem(\''+it.id+'\','+fp+','+(isOpen?1:0)+','+(goodAvg?1:0)+')">'+fp+' Tay</button></div>';});
+  $("hdrTitle").textContent="🛒 Магазин";$("hdrRight").innerHTML="<span class='pill'>💰 "+Number(me.tay||0)+"</span>";
+  let h="<div class='box'><div>Часы: <b>"+Number(cfg.shopFrom||10)+":00–"+Number(cfg.shopTo||20)+":00</b> • "+(isOpen?"<span style='color:var(--ok)'>Открыт</span>":"<span style='color:var(--bad)'>Закрыт</span>")+"</div><div class='isub' style='margin-top:4px'>Мин. балл: <b>"+minA.toFixed(1)+"</b> • 🔥 Стрик: <b>"+si.stk+"</b> (Скидка: <b>"+si.disc+"%</b>)</div></div>";
+  [{id:"santa",n:"🎅 Шапка Санты",d:"Аксессуар",p:400},{id:"tree",n:"🎄 Ёлочный салют",d:"Праздник",p:350},{id:"snow",n:"❄️ Иммунитет от Н",d:"Защита от пропуска",p:550},{id:"gift",n:"🎁 Тайный подарок",d:"100–1000 Tay в инвентаре",p:500},{id:"coffee",n:"☕ Какао",d:"+100 Tay",p:300},{id:"cheat",n:"📄 Шпаргалка",d:"Подсказка ответа",p:250},{id:"paper",n:"🧻 Бумажка",d:"Кинуть в учителя",p:150},{id:"anti2",n:"🛡️ Анти-Двойка",d:"2 или 1 -> 3",p:600},{id:"vip",n:"👑 Отличник",d:"Статус",p:1200}].forEach(it=>{let fp=Math.max(50,Math.round(it.p*(100-si.disc)/100));h+="<div class='item'><div class='imeta'><div class='iname'>"+it.n+"</div><div class='isub'>"+it.d+"</div></div><button class='btn' style='width:auto;padding:7px 11px;font-size:12px' onclick='buySchItem(\""+it.id+"\","+fp+","+(isOpen?1:0)+","+(goodAvg?1:0)+")'>"+fp+" Tay</button></div>";});
   $("mainView").innerHTML=h;
 }
-async function buySchItem(id,p,open,good){if(!open)return toast("⏰ Магазин закрыт!");if(!good)return toast("📉 Нужен средний балл от "+Number(cfg.minAvg||3.8));let me=dbU[uL]||{};if(Number(me.tay||0)<p)return toast("Недостаточно Tay");let inv=(me.inv||[]).concat([id]);await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{tay:Number(me.tay)-p,inv});toast("✅ Куплено!");await syncSchool();renderShop();}
-function openNotebooks(tl=null){let u=dbU[tl||uL]||{},books=getBooksObj(u),h='<h3>📓 Тетради: '+esc(u.d)+'</h3>';getSubjs(u.cls_num).forEach(s=>{let arr=books[s]||[];h+='<div class="box"><b>📘 '+esc(s)+' ('+arr.length+')</b>'+(arr.length?arr.slice(-5).map(x=>'<div class="isub" style="margin-top:4px;color:var(--txt)">• <b>'+esc(x.dt)+':</b> '+esc(x.t)+'</div>').join(""):'<div class="isub">Пусто</div>')+'</div>';});$("modBody").innerHTML=h+'<button class="t" style="width:100%" onclick="closeModal(\'mainMod\')">Закрыть</button>';openModal("mainMod");}
-async function useInv(i,id){let me=dbU[uL]||{},inv=(me.inv||[]).slice();inv.splice(i,1);let b=id==="gift"?(100+Math.floor(Math.random()*901)):100;await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{inv,tay:Number(me.tay||0)+b});toast("🎉 +"+b+" Tay!");await syncSchool();openInventory();}
-function renderProfile(){
-  let me=dbU[uL]||{},rn={director:"👑 Директор",vice:"🎖 Помощник директора",teacher:"👨‍🏫 Учитель",student:"🎒 Ученик"},si=getStreakInfo(uL),inv=Array.isArray(me.inv)?me.inv:[];
-  $("hdrTitle").textContent="👤 Профиль";$("hdrRight").innerHTML='<span class="pill">🔥 '+si.stk+'</span>';
-  let h='<div class="box"><h3>'+esc(me.d)+'</h3><div class="isub" style="margin:4px 0">@'+esc(uL)+' • '+(rn[me.role]||"Ученик")+' • <b>'+me.cls_num+me.cls_let+'</b></div><div>Баланс: <b>'+Number(me.tay||0)+' Tay</b> • 🔥 Стрик: <b>'+si.stk+'</b> (скидка '+si.disc+'%)</div></div>';
-  h+='<div class="r"><button class="t" onclick="openInventory()">🎒 Инвентарь ('+inv.length+')</button><button class="t" onclick="openNotebooks()">📓 Тетради</button><button class="t" style="flex:none" onclick="checkSchPing()">📶 Пинг</button></div><div id="schPingRes" class="isub" style="text-align:center;margin-bottom:8px"></div>';
-  if(["director","vice","teacher"].includes(me.role)||isDir(uL))h+='<button class="btn" style="margin-bottom:8px" onclick="openAdminPanel()">⚙️ Панель управления школой</button>';
-  h+='<button class="t" style="width:100%;color:var(--bad)" onclick="localStorage.clear();location.reload()">🚪 Выйти из аккаунта</button>';
-  $("mainView").innerHTML=h;
-}
-async function checkSchPing(){
-  let t0=Date.now();$("schPingRes").textContent="Проверка связи...";
-  let r=await sb("sch_users?limit=1");
-  $("schPingRes").innerHTML=r?'✅ Онлайн • Пинг: <b>'+(Date.now()-t0)+' мс</b>':'❌ Нет связи';
-}
-function openAdminPanel(){
-  _tmpImg="";let me=dbU[uL]||{},isBoss=me.role==="director"||isDir(uL),isVice=isBoss||me.role==="vice",now=srvNow();
-  let clsOpts='<option value="ALL">Все классы</option>';
-  for(let c=1;c<=11;c++)["А","Б","В","Г"].forEach(l=>clsOpts+='<option value="'+c+l+'">'+c+l+' класс</option>');
-  let subjOpts=Array.from(new Set(getSubjs(1).concat(getSubjs(6),getSubjs(11)))).map(s=>'<option value="'+s+'">'+s+'</option>').join("");
-  let subs=[];
-  hws.forEach(w=>(w.done_by||[]).forEach(it=>{
-    if(String(it).startsWith("FAIL_")||String(it).startsWith("CHK_"))return;
-    let u=dbU[it];if(!u)return;
-    let chk=(w.done_by||[]).includes("CHK_"+it),rec=(getBooksObj(u)[w.subj]||[]).slice().reverse().find(r=>String(r.t||"").includes(w.title));
-    subs.push({w,u,chk,late:(now-Number(w.created_at||0)>86400000),ans:rec?String(rec.t).split("→ Ответ:")[1]||rec.t:"Выполнено"});
-  }));
-  let h='<h3>⚙️ Управление школой</h3><div class="box"><div class="lbl" style="margin-top:0">📥 Сданные ДЗ ('+subs.length+')</div>';
-  if(!subs.length)h+='<div class="isub">Пока нет сданных ДЗ</div>';
-  subs.forEach(s=>{
-    h+='<div style="padding:7px 0;border-bottom:1px solid var(--brd)"><div style="font-size:12px"><b>'+esc(s.u.d)+' ('+s.u.cls_num+s.u.cls_let+')</b> • '+esc(s.w.subj)+(s.late?' <span style="color:var(--bad)">⚠️ Долг</span>':'')+'</div>';
-    h+='<div style="font-size:13px;margin:3px 0">✍️ '+esc(s.ans)+'</div>';
-    h+=s.chk?'<div class="isub" style="color:var(--ok)">✅ Оценено</div>':'<div class="r" style="margin:3px 0 0">'+["5","4","3","2"].map(v=>'<button class="t" style="padding:4px" onclick="gradeHwSub(\''+s.w.id+'\',\''+s.u.l+'\',\''+esc(s.w.subj)+'\',\''+v+'\')">'+v+'</button>').join("")+'</div>';
-    h+='</div>';
-  });
-  h+='</div><div class="box"><div class="lbl" style="margin-top:0">📚 Задать ДЗ</div><div class="r"><select id="hwClsSel" style="margin:0">'+clsOpts+'</select><select id="hwSubjSel" style="margin:0">'+subjOpts+'</select></div><input id="hwTitle" placeholder="Тема задания"><textarea id="hwDesc" rows="2" placeholder="Описание ДЗ..."></textarea><label class="t" style="display:block;text-align:center;margin-bottom:8px;cursor:pointer">🖼 Картинка к ДЗ<input type="file" accept="image/*" style="display:none" onchange="pickSchImg(this,\'hwImgPrev\')"></label><div id="hwImgPrev"></div><button class="btn" onclick="addAdminHw2()">Опубликовать ДЗ</button></div>';
-  if(isVice)h+='<div class="box"><div class="lbl" style="margin-top:0">📰 Новость и 🍽 Столовая</div><input id="nwTitle" placeholder="Заголовок"><textarea id="nwBody" rows="2" placeholder="Текст..."></textarea><label class="t" style="display:block;text-align:center;margin-bottom:8px;cursor:pointer">🖼 Картинка<input type="file" accept="image/*" style="display:none" onchange="pickSchImg(this,\'nwImgPrev\')"></label><div id="nwImgPrev"></div><button class="btn" style="margin-bottom:8px" onclick="addAdminNews2()">Опубликовать новость</button><input id="lunchIn" value="'+esc(cfg.lunch||"")+'"><button class="t" style="width:100%" onclick="saveLunch()">Сохранить обеды</button></div>';
-  if(isBoss)h+='<div class="box"><div class="lbl" style="margin-top:0">💰 Экономика и Магазин</div><div class="r"><div><div class="isub">За 5 (Tay)</div><input id="rw5" type="number" value="'+Number(cfg.rew?.[5]||120)+'" style="margin:0"></div><div><div class="isub">За 4 (Tay)</div><input id="rw4" type="number" value="'+Number(cfg.rew?.[4]||70)+'" style="margin:0"></div><div><div class="isub">За 2 (штраф)</div><input id="rw2" type="number" value="'+Number(cfg.rew?.[2]||-50)+'" style="margin:0"></div></div><div class="r"><div><div class="isub">С (час)</div><input id="shFrom" type="number" value="'+Number(cfg.shopFrom||10)+'" style="margin:0"></div><div><div class="isub">До (час)</div><input id="shTo" type="number" value="'+Number(cfg.shopTo||20)+'" style="margin:0"></div><div><div class="isub">Мин. балл</div><input id="shAvg" type="number" step="0.1" value="'+Number(cfg.minAvg||3.8)+'" style="margin:0"></div></div><button class="btn" onclick="saveBossCfg()">Сохранить экономику</button></div>';
-  h+='<div class="lbl">👥 Люди</div>'+Object.values(dbU).map(u=>'<div class="box" style="padding:9px;font-size:12px"><b>'+esc(u.d)+'</b> (@'+esc(u.l)+') • <b>'+u.cls_num+u.cls_let+'</b> • <b>'+esc(u.role)+'</b>'+(isVice?'<div class="r" style="margin-top:6px"><input id="mvC_'+u.l+'" type="number" min="1" max="11" value="'+u.cls_num+'" style="margin:0"><select id="mvL_'+u.l+'" style="margin:0">'+["А","Б","В","Г"].map(x=>'<option'+(u.cls_let===x?' selected':'')+'>'+x+'</option>').join("")+'</select><button class="t" style="flex:none" onclick="moveStud(\''+u.l+'\')">Перевести</button></div>':'')+(isBoss&&!isDir(u.l)?'<div class="r" style="margin-top:4px"><button class="t" style="padding:5px" onclick="setRole(\''+u.l+'\',\'student\')">Ученик</button><button class="t" style="padding:5px" onclick="setRole(\''+u.l+'\',\'teacher\')">Учитель</button><button class="t" style="padding:5px" onclick="setRole(\''+u.l+'\',\'vice\')">Помощник</button></div>':'')+'<div class="r" style="margin:4px 0 0"><button class="t" style="padding:5px" onclick="openNotebooks(\''+u.l+'\')">📓 Тетради</button>'+(isBoss&&!isDir(u.l)?'<button class="t" style="padding:5px;color:var(--bad)" onclick="expelStud(\''+u.l+'\')">🚫 Выгнать</button>':'')+'</div></div>').join("");
-  $("mainView").innerHTML=h+'<button class="t" style="width:100%" onclick="renderProfile()">Назад</button>';
-}
-async function gradeHwSub(hwId,stLogin,subj,val){let w=hws.find(x=>x.id===hwId);if(!w)return;let myNick=(dbU[uL]&&dbU[uL].d)||uL,qtr=selQtr||getCurQtr()||1,rsn=["3","2","1"].includes(val)?(myNick+" • Ошибки в ДЗ"):myNick;let res=await sb("sch_grades","POST",{id:"G_"+srvNow()+"_"+Math.floor(Math.random()*999),u_l:stLogin,subj,val:String(val),weight:1,tp:"Домашнее задание",qtr:Number(qtr),by_who:rsn,created_at:srvNow()});if(!res)return toast("❌ Ошибка записи оценки!");let st=dbU[stLogin];if(st&&cfg.rew&&cfg.rew[val])await sb("sch_users?l=eq."+encodeURIComponent(stLogin),"PATCH",{tay:Math.max(0,Number(st.tay||0)+Number(cfg.rew[val]))});await sb("sch_hw?id=eq."+encodeURIComponent(hwId),"PATCH",{done_by:(w.done_by||[]).filter(x=>x!=="CHK_"+stLogin).concat(["CHK_"+stLogin])});toast("✅ Оценка "+val+" выставлена!");await syncSchool();openAdminPanel();}
-async function addAdminHw2(){let cls=$("hwClsSel").value,subj=$("hwSubjSel").value,title=$("hwTitle").value.trim(),descr=$("hwDesc").value.trim()+(_tmpImg?"|||IMG:"+_tmpImg:"");if(!title)return toast("Введите тему ДЗ");await sb("sch_hw","POST",{id:"HW_"+srvNow(),cls,subj,title,descr,done_by:[],created_at:srvNow()});_tmpImg="";toast("✅ ДЗ опубликовано");await syncSchool();}
+async function buySchItem(id,p,open,good){if(!open)return toast("⏰ Магазин закрыт!");if(!good)return toast("📉 Нужен балл от "+Number(cfg.minAvg||3.8));let me=dbU[uL]||{};if(Number(me.tay||0)<p)return toast("Мало Tay");await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{tay:Number(me.tay)-p,inv:(me.inv||new Array()).concat([id])});toast("✅ Куплено!");await syncSchool();renderShop();}
+function openNotebooks(tl=null){let u=dbU[tl||uL]||{},b=getBooksObj(u),h="<h3>📓 Тетради: "+esc(u.d)+"</h3>";getSubjs(u.cls_num).forEach(s=>{let a=b[s]||new Array();h+="<div class='box'><b>📘 "+esc(s)+" ("+a.length+")</b>"+(a.length?a.slice(-5).map(x=>"<div class='isub' style='color:var(--txt)'>• "+esc(x.dt)+": "+esc(x.t)+"</div>").join(""):"<div class='isub'>Пусто</div>")+"</div>";});$("modBody").innerHTML=h+"<button class='t' style='width:100%' onclick='closeModal(\"mainMod\")'>Закрыть</button>";openModal("mainMod");}
+function openInventory(){let me=dbU[uL]||{},inv=Array.isArray(me.inv)?me.inv:new Array(),nm={santa:"🎅 Шапка Санты",tree:"🎄 Салют",snow:"❄️ Иммунитет от Н",gift:"🎁 Тайный подарок",coffee:"☕ Какао",cheat:"📄 Шпаргалка",paper:"🧻 Бумажка",anti2:"🛡️ Анти-Двойка",vip:"👑 Отличник"},h="<h3>🎒 Инвентарь ("+inv.length+")</h3>";if(!inv.length)h+="<div class='box'><span class='isub'>Пусто</span></div>";inv.forEach((id,i)=>h+="<div class='item'><div class='imeta'><div class='iname'>"+(nm[id]||id)+"</div></div>"+((id==="gift"||id==="coffee")?"<button class='btn' style='width:auto;padding:5px 10px' onclick='useInv("+i+",\""+id+"\")'>Открыть</button>":"")+"</div>");$("modBody").innerHTML=h+"<button class='t' style='width:100%' onclick='closeModal(\"mainMod\")'>Закрыть</button>";openModal("mainMod");}
+async function useInv(i,id){let me=dbU[uL]||{},inv=(me.inv||new Array()).slice();inv.splice(i,1);let b=id==="gift"?(100+Math.floor(Math.random()*901)):100;await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{inv,tay:Number(me.tay||0)+b});toast("🎉 +"+b+" Tay!");await syncSchool();openInventory();}
+function renderProfile(){let me=dbU[uL]||{},rn={director:"👑 Директор",vice:"🎖 Помощник",teacher:"👨‍🏫 Учитель",student:"🎒 Ученик"},si=getStreakInfo(uL),inv=Array.isArray(me.inv)?me.inv:new Array();$("hdrTitle").textContent="👤 Профиль";$("hdrRight").innerHTML="<span class='pill'>🔥 "+si.stk+"</span>";let h="<div class='box'><h3>"+esc(me.d)+"</h3><div class='isub'>@"+esc(uL)+" • "+(rn[me.role]||"Ученик")+" • <b>"+me.cls_num+me.cls_let+"</b></div><div>Баланс: <b>"+Number(me.tay||0)+" Tay</b> • 🔥 Стрик: <b>"+si.stk+"</b> (-"+si.disc+"%)</div></div><div class='r'><button class='t' onclick='openInventory()'>🎒 Инвентарь ("+inv.length+")</button><button class='t' onclick='openNotebooks()'>📓 Тетради</button><button class='t' style='flex:none' onclick='checkSchPing()'>📶 Пинг</button></div><div id='schPingRes' class='isub' style='text-align:center;margin-bottom:8px'></div>";if(["director","vice","teacher"].includes(me.role)||isDir(uL))h+="<button class='btn' style='margin-bottom:8px' onclick='openAdminPanel()'>⚙️ Панель управления школой</button>";$("mainView").innerHTML=h+"<button class='t' style='width:100%;color:var(--bad)' onclick='localStorage.clear();location.reload()'>🚪 Выйти</button>";}
+async function checkSchPing(){let t0=Date.now();$("schPingRes").textContent="Проверка...";let r=await sb("sch_users?limit=1");$("schPingRes").innerHTML=r?"✅ Онлайн • Пинг: <b>"+(Date.now()-t0)+" мс</b>":"❌ Нет связи";}
+function openAdminPanel(){_tmpImg="";let me=dbU[uL]||{},isBoss=me.role==="director"||isDir(uL),isVice=isBoss||me.role==="vice",now=srvNow(),clsOpts="<option value='ALL'>Все классы</option>";for(let c=1;c<=11;c++)["А","Б","В","Г"].forEach(l=>clsOpts+="<option value='"+c+l+"'>"+c+l+"</option>");let subjOpts=Array.from(new Set(getSubjs(1).concat(getSubjs(6),getSubjs(11)))).map(s=>"<option value='"+s+"'>"+s+"</option>").join(""),subs=new Array();hws.forEach(w=>(w.done_by||new Array()).forEach(it=>{if(String(it).startsWith("FAIL_")||String(it).startsWith("CHK_"))return;let u=dbU[it];if(!u)return;let chk=(w.done_by||new Array()).includes("CHK_"+it),rec=(getBooksObj(u)[w.subj]||new Array()).slice().reverse().find(r=>String(r.t||"").includes(w.title));subs.push({w,u,chk,late:(now-Number(w.created_at||0)>86400000),ans:rec?String(rec.t).split("→ Ответ:")[1]||rec.t:"Выполнено"});}));let h="<h3>⚙️ Управление</h3><div class='box'><div class='lbl'>📥 Сданные ДЗ ("+subs.length+")</div>"+(subs.length?subs.map(s=>"<div style='padding:6px 0;border-bottom:1px solid var(--brd)'><b>"+esc(s.u.d)+" ("+s.u.cls_num+s.u.cls_let+")</b> • "+esc(s.w.subj)+(s.late?" ⚠️ Долг":"")+"<div class='isub'>✍️ "+esc(s.ans)+"</div>"+(s.chk?"<div class='isub' style='color:var(--ok)'>✅ Оценено</div>":"<div class='r'>"+["5","4","3","2"].map(v=>"<button class='t' style='padding:4px' onclick='gradeHwSub(\""+s.w.id+"\",\""+s.u.l+"\",\""+esc(s.w.subj)+"\",\""+v+"\")'>"+v+"</button>").join("")+"</div>")+"</div>").join(""):"<div class='isub'>Пусто</div>")+"</div><div class='box'><div class='lbl'>📚 Задать ДЗ</div><div class='r'><select id='hwClsSel' style='margin:0'>"+clsOpts+"</select><select id='hwSubjSel' style='margin:0'>"+subjOpts+"</select></div><input id='hwTitle' placeholder='Тема ДЗ'><textarea id='hwDesc' rows='2' placeholder='Описание...'></textarea><label class='t' style='display:block;text-align:center;margin-bottom:8px'>🖼 Картинка<input type='file' accept='image/*' style='display:none' onchange='pickSchImg(this,\"hwImgPrev\")'></label><div id='hwImgPrev'></div><button class='btn' onclick='addAdminHw2()'>Опубликовать ДЗ</button></div>";if(isVice)h+="<div class='box'><div class='lbl'>📰 Новость и 🍽 Обеды</div><input id='nwTitle' placeholder='Заголовок'><textarea id='nwBody' rows='2' placeholder='Текст...'></textarea><label class='t' style='display:block;text-align:center;margin-bottom:8px'>🖼 Картинка<input type='file' accept='image/*' style='display:none' onchange='pickSchImg(this,\"nwImgPrev\")'></label><div id='nwImgPrev'></div><button class='btn' style='margin-bottom:8px' onclick='addAdminNews2()'>Опубликовать</button><input id='lunchIn' value='"+esc(cfg.lunch||"")+"'><button class='t' style='width:100%' onclick='saveLunch()'>Сохранить обеды</button></div>";if(isBoss)h+="<div class='box'><div class='lbl'>💰 Экономика</div><div class='r'><input id='rw5' type='number' value='"+Number(cfg.rew?.[5]||120)+"' placeholder='За 5'><input id='rw4' type='number' value='"+Number(cfg.rew?.[4]||70)+"' placeholder='За 4'><input id='rw2' type='number' value='"+Number(cfg.rew?.[2]||-50)+"' placeholder='За 2'></div><div class='r'><input id='shFrom' type='number' value='"+Number(cfg.shopFrom||10)+"' placeholder='С ч.'><input id='shTo' type='number' value='"+Number(cfg.shopTo||20)+"' placeholder='До ч.'><input id='shAvg' type='number' step='0.1' value='"+Number(cfg.minAvg||3.8)+"' placeholder='Балл'></div><button class='btn' onclick='saveBossCfg()'>Сохранить</button></div>";h+="<div class='lbl'>👥 Люди</div>"+Object.values(dbU).map(u=>"<div class='box' style='padding:8px;font-size:12px'><b>"+esc(u.d)+"</b> (@"+esc(u.l)+") • <b>"+u.cls_num+u.cls_let+"</b> • <b>"+esc(u.role)+"</b>"+(isVice?"<div class='r' style='margin-top:4px'><input id='mvC_"+u.l+"' type='number' min='1' max='11' value='"+u.cls_num+"' style='margin:0'><select id='mvL_"+u.l+"' style='margin:0'>"+["А","Б","В","Г"].map(x=>"<option"+(u.cls_let===x?" selected":"")+">"+x+"</option>").join("")+"</select><button class='t' style='flex:none' onclick='moveStud(\""+u.l+"\")'>Перевести</button></div>":"")+(isBoss&&!isDir(u.l)?"<div class='r' style='margin-top:4px'><button class='t' style='padding:4px' onclick='setRole(\""+u.l+"\",\"student\")'>Ученик</button><button class='t' style='padding:4px' onclick='setRole(\""+u.l+"\",\"teacher\")'>Учитель</button><button class='t' style='padding:4px' onclick='setRole(\""+u.l+"\",\"vice\")'>Помощник</button></div>":"")+"<div class='r' style='margin-top:4px'><button class='t' style='padding:4px' onclick='openNotebooks(\""+u.l+"\")'>📓 Тетради</button>"+(isBoss&&!isDir(u.l)?"<button class='t' style='padding:4px;color:var(--bad)' onclick='expelStud(\""+u.l+"\")'>🚫 Выгнать</button>":"")+"</div></div>").join("");$("mainView").innerHTML=h+"<button class='t' style='width:100%' onclick='renderProfile()'>Назад</button>";}
+async function gradeHwSub(hwId,stLogin,subj,val){let w=hws.find(x=>x.id===hwId);if(!w)return;let myNick=(dbU[uL]&&dbU[uL].d)||uL,qtr=selQtr||getCurQtr()||1,rsn=["3","2","1"].includes(val)?(myNick+" • Ошибки в ДЗ"):myNick;let res=await sb("sch_grades","POST",{id:"G_"+srvNow()+"_"+Math.floor(Math.random()*999),u_l:stLogin,subj,val:String(val),weight:1,tp:"Домашнее задание",qtr:Number(qtr),by_who:rsn,created_at:srvNow()});if(!res)return toast("❌ Ошибка!");let st=dbU[stLogin];if(st&&cfg.rew&&cfg.rew[val])await sb("sch_users?l=eq."+encodeURIComponent(stLogin),"PATCH",{tay:Math.max(0,Number(st.tay||0)+Number(cfg.rew[val]))});await sb("sch_hw?id=eq."+encodeURIComponent(hwId),"PATCH",{done_by:(w.done_by||new Array()).filter(x=>x!=="CHK_"+stLogin).concat(["CHK_"+stLogin])});toast("✅ Оценка "+val+"!");await syncSchool();openAdminPanel();}
+async function addAdminHw2(){let cls=$("hwClsSel").value,subj=$("hwSubjSel").value,title=$("hwTitle").value.trim(),descr=$("hwDesc").value.trim()+(_tmpImg?"|||IMG:"+_tmpImg:"");if(!title)return toast("Введите тему ДЗ");await sb("sch_hw","POST",{id:"HW_"+srvNow(),cls,subj,title,descr,done_by:new Array(),created_at:srvNow()});_tmpImg="";toast("✅ ДЗ опубликовано");await syncSchool();}
 async function addAdminNews2(){let title=$("nwTitle").value.trim(),body=$("nwBody").value.trim()+(_tmpImg?"|||IMG:"+_tmpImg:"");if(!title||!$("nwBody").value.trim())return toast("Заполните новость");await sb("sch_news","POST",{id:"N_"+srvNow(),title,body,auto_tp:false,created_at:srvNow()});_tmpImg="";toast("✅ Новость опубликована");await syncSchool();}
 async function saveLunch(){cfg.lunch=$("lunchIn").value.trim();await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("✅ Сохранено");}
-async function saveBossCfg(){cfg.rew={5:Number($("rw5").value),4:Number($("rw4").value),3:20,2:Number($("rw2").value),1:-100};cfg.shopFrom=Number($("shFrom").value);cfg.shopTo=Number($("shTo").value);cfg.minAvg=Number($("shAvg").value);await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("✅ Экономика сохранена");}
-async function moveStud(l){let c=Math.max(1,Math.min(11,Number($("mvC_"+l).value||1))),lt=$("mvL_"+l).value;await sb("sch_users?l=eq."+encodeURIComponent(l),"PATCH",{cls_num:c,cls_let:lt});toast("✅ Переведён в "+c+lt);await syncSchool();openAdminPanel();}
+async function saveBossCfg(){cfg.rew={5:Number($("rw5").value),4:Number($("rw4").value),3:20,2:Number($("rw2").value),1:-100};cfg.shopFrom=Number($("shFrom").value);cfg.shopTo=Number($("shTo").value);cfg.minAvg=Number($("shAvg").value);await sb("sch_cfg?id=eq.main","PATCH",{data:cfg});toast("✅ Сохранено");}
+async function moveStud(l){let c=Math.max(1,Math.min(11,Number($("mvC_"+l).value||1))),lt=$("mvL_"+l).value;await sb("sch_users?l=eq."+encodeURIComponent(l),"PATCH",{cls_num:c,cls_let:lt});toast("✅ Переведён");await syncSchool();openAdminPanel();}
 async function setRole(l,r){await sb("sch_users?l=eq."+encodeURIComponent(l),"PATCH",{role:r});toast("✅ Роль обновлена");await syncSchool();openAdminPanel();}
-async function expelStud(lg){let rsn=prompt("Причина отчисления:");if(rsn===null)return;await sb("sch_users?l=eq."+encodeURIComponent(lg),"PATCH",{role:"expelled",note:rsn||"Нарушение устава"});toast("🚫 Отчислен");await syncSchool();openAdminPanel();}
+async function expelStud(lg){let rsn=prompt("Причина:");if(rsn===null)return;await sb("sch_users?l=eq."+encodeURIComponent(lg),"PATCH",{role:"expelled",note:rsn||"Нарушение устава"});toast("🚫 Отчислен");await syncSchool();openAdminPanel();}
 window.addEventListener("load",()=>{if(uL)bootSchool();});
-function openInventory(){let me=dbU[uL]||{},inv=Array.isArray(me.inv)?me.inv:new Array(),nm={santa:"🎅 Шапка Санты",tree:"🎄 Ёлочный салют",snow:"❄️ Иммунитет от Н-ки",gift:"🎁 Тайный подарок",coffee:"☕ Какао бодрости",cheat:"📄 Шпаргалка",paper:"🧻 Бумажка",anti2:"🛡️ Анти-Двойка",vip:"👑 Статус Отличника"},h='<h3>🎒 Инвентарь ('+inv.length+')</h3>';if(!inv.length)h+='<div class="box"><span class="isub">Пусто</span></div>';inv.forEach((id,i)=>h+='<div class="item"><div class="imeta"><div class="iname">'+(nm[id]||id)+'</div></div>'+((id==="gift"||id==="coffee")?'<button class="btn" style="width:auto;padding:5px 10px;font-size:12px" onclick="useInv('+i+',\''+id+'\')">Открыть</button>':'')+'</div>');$("modBody").innerHTML=h+'<button class="t" style="width:100%" onclick="closeModal(\'mainMod\')">Закрыть</button>';openModal("mainMod");}
-
