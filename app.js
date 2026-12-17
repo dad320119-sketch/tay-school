@@ -465,3 +465,67 @@ async function moveStud(l){let c=Math.max(1,Math.min(11,Number($("mvC_"+l).value
 async function setRole(l,r){await sb("sch_users?l=eq."+encodeURIComponent(l),"PATCH",{role:r});toast("✅ Роль обновлена");await syncSchool();openAdminPanel();}
 async function expelStud(lg){let rsn=prompt("Причина:");if(rsn===null)return;await sb("sch_users?l=eq."+encodeURIComponent(lg),"PATCH",{role:"expelled",note:rsn||"Нарушение устава"});toast("🚫 Отчислен");await syncSchool();openAdminPanel();}
 window.addEventListener("load",()=>{if(uL)bootSchool();});
+// === ГАРАНТИРОВАННЫЕ ОЦЕНКИ И ДЗ ОТ БОТА ЧЕРЕЗ 2 МИН + ДЕТАЛИ СДАННЫХ ДЗ ===
+async function finishBotLesson(val,rsn=""){
+  let s=botSess;botSess=null;clearInterval(window._botTick);if(!s)return;
+  let me=dbU[uL]||{},qtr=selQtr||getCurQtr()||1,myCls=String(me.cls_num)+String(me.cls_let),now=srvNow();
+  let stk=addLessonToStreak(uL);
+  if(s.mode==="Контрольная работа")await postAutoNews("Контрольная "+myCls,"В "+myCls+" классе прошла контрольная работа по предмету «"+s.subj+"»! Результаты скоро появятся в электронном дневнике!");
+  let uses=Array.isArray(me.bot_uses)?me.bot_uses.slice():new Array();
+  if(s.subjCount>=1)uses.push({k:"hw",id:"HW_"+now,cls:myCls,subj:s.subj,title:s.tName+": "+s.top.t,descr:s.top.hw,readyAt:now+120000});
+  if(val)uses.push({k:"gr",id:"G_"+now+"_"+uL,subj:s.subj,val:String(val),w:s.w,mode:s.mode,qtr:Number(qtr),tName:s.tName,rsn,readyAt:now+120000});
+  await sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{bot_uses:uses});
+  if(!val){toast("🎓 Урок окончен! 🔥 Стрик: "+stk);await syncSchool();goTab(0);return;}
+  toast("⏳ "+s.tName+" забрал(а) работу — оценка и ДЗ появятся в дневнике через 2 минуты!");
+  goTab(0);
+}
+
+async function processPendingQueue(){
+  let now=srvNow();
+  for(let u of Object.values(dbU)){
+    if(!u||!Array.isArray(u.bot_uses))continue;
+    let tasks=u.bot_uses.filter(x=>x&&typeof x==="object"&&x.readyAt);
+    let due=tasks.filter(x=>now>=Number(x.readyAt));
+    if(!due.length)continue;
+    let left=u.bot_uses.filter(x=>!x||typeof x!=="object"||now<Number(x.readyAt));
+    await sb("sch_users?l=eq."+encodeURIComponent(u.l),"PATCH",{bot_uses:left});
+    for(let it of due){
+      if(it.k==="hw"){
+        await sb("sch_hw","POST",{id:it.id,cls:it.cls,subj:it.subj,title:it.title,descr:it.descr,done_by:new Array(),created_at:now});
+        if(u.l===uL)toast("📚 Появилось новое ДЗ по предмету «"+it.subj+"»!");
+      }else if(it.k==="gr"){
+        let val=String(it.val);
+        if((val==="2"||val==="1")&&Array.isArray(u.inv)&&u.inv.includes("anti2")){val="3";await sb("sch_users?l=eq."+encodeURIComponent(u.l),"PATCH",{inv:u.inv.filter(x=>x!=="anti2")});}
+        let rsn=(val==="5"||val==="4")?it.tName:(it.tName+" • "+(it.rsn||"Ошибки на уроке"));
+        await sb("sch_grades","POST",{id:it.id,u_l:u.l,subj:it.subj,val,weight:Number(it.w||1),tp:it.mode,qtr:Number(it.qtr||1),by_who:rsn,created_at:now});
+        let delta=Number((cfg.rew&&cfg.rew[val])||0);
+        await sb("sch_users?l=eq."+encodeURIComponent(u.l),"PATCH",{tay:Math.max(0,Number(u.tay||0)+delta)});
+        if(u.l===uL)toast("📓 Проверено! Оценка "+val+" по предмету «"+it.subj+"» выставлена в дневник!");
+      }
+    }
+  }
+}
+
+async function confirmSubmitHw(hwId,subj){
+  let ans=($("hwAnsTxt")?.value||"").trim();if(ans.length<2)return toast("Напишите ответ на ДЗ!");
+  let w=hws.find(x=>x.id===hwId);if(!w)return;
+  let arr=(w.done_by||new Array()).filter(x=>x!==uL&&x!=="CHK_"+uL&&!String(x).startsWith("ANS_"+uL+":")).concat([uL,"ANS_"+uL+":"+ans]);
+  await sb("sch_hw?id=eq."+encodeURIComponent(hwId),"PATCH",{done_by:arr});
+  toast("✅ ДЗ и ваш ответ отправлены учителю!");await syncSchool();openSubjCard(subj);
+}
+
+const _origAdminDetail=openAdminPanel;
+openAdminPanel=function(){
+  _origAdminDetail();
+  let now=srvNow(),subs=new Array();
+  hws.forEach(w=>(w.done_by||new Array()).forEach(it=>{
+    if(String(it).startsWith("FAIL_")||String(it).startsWith("CHK_")||String(it).startsWith("ANS_"))return;
+    let u=dbU[it];if(!u)return;
+    let chk=(w.done_by||new Array()).includes("CHK_"+it);
+    let ansTag=(w.done_by||new Array()).find(x=>String(x).startsWith("ANS_"+it+":"));
+    let ans=ansTag?String(ansTag).slice(("ANS_"+it+":").length):"Отмечено выполненным";
+    subs.push({w,u,chk,late:(now-Number(w.created_at||0)>86400000),ans});
+  }));
+  let box=$("mainView").children[1];if(!box)return;
+  box.innerHTML="<div class='lbl' style='margin-top:0'>📥 Сданные ДЗ от учеников ("+subs.length+")</div>"+(subs.length?subs.map(s=>"<div style='padding:7px 0;border-bottom:1px solid var(--brd)'><b>"+esc(s.u.d)+" ("+s.u.cls_num+s.u.cls_let+")</b> • <span class='pill' style='font-size:10px'>"+esc(s.w.subj)+"</span>"+(s.late?" <span style='color:var(--bad);font-size:11px'>⚠️ Долг</span>":"")+"<div class='isub' style='margin-top:3px'>Задание: <b>"+esc(s.w.title)+"</b></div><div style='font-size:13px;margin:3px 0;color:var(--txt)'>✍️ Ответ: "+esc(s.ans)+"</div>"+(s.chk?"<div class='isub' style='color:var(--ok)'>✅ Проверено и оценено</div>":"<div class='r' style='margin:4px 0 0'>"+["5","4","3","2"].map(v=>"<button class='t' style='padding:4px' onclick='gradeHwSub(\""+s.w.id+"\",\""+s.u.l+"\",\""+esc(s.w.subj)+"\",\""+v+"\")'>"+v+"</button>").join("")+"</div>")+"</div>").join(""):"<div class='isub'>Пока нет сданных ДЗ</div>");
+};
