@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Тау Школа</title>
+<style>
+:root{--bg:#0b131e;--card:#111c2b;--bar:#18273b;--in:#21344d;--txt:#eef4fc;--sub:#8ca1bd;--acc:#00e5ff;--bt:#0b131e;--brd:#243854;--ok:#00e676;--warn:#ffd740;--bad:#ff5252}
+*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--txt);display:flex;justify-content:center;height:100dvh;overflow:hidden}
+.wrap{width:100%;max-width:460px;height:100dvh;background:var(--card);display:flex;flex-direction:column;position:relative}
+.auth{padding:24px 18px;display:flex;flex-direction:column;justify-content:center;height:100%;text-align:center}
+.logo{width:70px;height:70px;border-radius:20px;background:linear-gradient(135deg,#00e5ff,#2979ff);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#0b131e}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--brd);background:var(--in);color:var(--txt);font-size:14px;outline:none;margin-bottom:9px}
+.r{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.t{flex:1;padding:10px;border-radius:10px;border:1px solid var(--brd);background:var(--bar);color:var(--txt);font-size:13px;font-weight:700;cursor:pointer}
+.t.a{border-color:var(--acc);color:var(--acc);background:rgba(0,229,255,.12)}
+.btn{width:100%;padding:11px;border-radius:12px;border:none;background:var(--acc);color:var(--bt);font-size:14px;font-weight:700;cursor:pointer}
+.btn:active,.t:active{transform:scale(.97)}
+.hdr{background:var(--bar);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--brd);flex-shrink:0}
+.htitle{font-size:17px;font-weight:700;display:flex;align-items:center;gap:7px}
+.pill{background:rgba(0,229,255,.15);color:var(--acc);padding:4px 10px;border-radius:12px;font-size:12px;font-weight:700}
+.main{flex:1;overflow-y:auto;padding:11px}
+.bnav{background:var(--bar);display:flex;border-top:1px solid var(--brd);padding:6px 0;flex-shrink:0}
+.bitem{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--sub);cursor:pointer}
+.bitem.a{color:var(--acc)}
+.bico{font-size:19px}
+.box{background:var(--bar);border-radius:14px;padding:12px;margin-bottom:9px;text-align:left;border:1px solid var(--brd)}
+.item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--bar);margin-bottom:7px;cursor:pointer;border:1px solid var(--brd)}
+.imeta{flex:1;text-align:left;overflow:hidden}
+.iname{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.isub{font-size:12px;color:var(--sub);margin-top:2px}
+.lbl{font-size:11px;color:var(--sub);font-weight:700;text-align:left;margin:10px 0 6px;text-transform:uppercase}
+.g5{background:#00c853;color:#051b0e;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
+.g4{background:#00b0ff;color:#041926;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
+.g3{background:#ffd600;color:#241e00;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
+.g2,.g1{background:#ff5252;color:#fff;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
+.gn{background:#78909c;color:#fff;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:80;align-items:center;justify-content:center;padding:14px}
+.mbox{background:var(--card);border:1px solid var(--brd);border-radius:18px;padding:16px;width:100%;max-width:410px;max-height:88dvh;overflow-y:auto}
+</style>
+</head>
+<body>
+<div id="toast" style="position:fixed;top:-70px;left:50%;transform:translateX(-50%);background:var(--acc);color:var(--bt);padding:8px 16px;border-radius:20px;font-size:13px;font-weight:700;z-index:999;transition:top .25s"></div>
+<div class="wrap">
+  <div id="authScr" class="auth">
+    <div class="logo">🏫</div>
+    <h2 style="margin-bottom:4px">Тау Школа</h2>
+    <p class="isub" style="margin-bottom:16px">Электронный дневник, ИИ-учитель и школьная экономика</p>
+    <div class="r"><button class="t a" id="aTab0" onclick="setAM(0)">Вход</button><button class="t" id="aTab1" onclick="setAM(1)">Регистрация</button></div>
+    <div id="regStep1">
+      <input id="aNick" placeholder="Имя и фамилия (отображаемое)" style="display:none">
+      <input id="aLog" placeholder="Юзернейм / Логин (латиницей)">
+      <input id="aPas" type="password" placeholder="Пароль">
+      <button class="btn" onclick="doAuthStep()">Продолжить</button>
+    </div>
+    <div id="regStep2" style="display:none;text-align:left">
+      <div class="box">
+        <div class="lbl" style="margin-top:0">Вопрос 1: Сколько вам лет? (от 7 до 17)</div>
+        <input id="aAge" type="number" min="7" max="17" placeholder="Введите возраст (7–17)" oninput="previewAutoCls()">
+        <div class="lbl">Вопрос 2: Буква класса (А, Б, В или Г)</div>
+        <select id="aLet" onchange="previewAutoCls()"><option value="А">Класс А</option><option value="Б">Класс Б</option><option value="В">Класс В</option><option value="Г">Класс Г</option></select>
+        <div id="autoClsPrev" class="pill" style="display:inline-block;margin-top:4px">Автоматически: 1А класс</div>
+      </div>
+      <div class="r"><button class="t" onclick="$('regStep2').style.display='none';$('regStep1').style.display='block'">← Назад</button><button class="btn" onclick="finishReg()">Завершить</button></div>
+    </div>
+  </div>
+
+  <div id="appScr" style="display:none;flex-direction:column;height:100%">
+    <div class="hdr">
+      <div class="htitle" id="hdrTitle">Тау Школа</div>
+      <div id="hdrRight" style="display:flex;align-items:center;gap:6px"></div>
+    </div>
+    <div class="main" id="mainView"></div>
+    <div class="bnav">
+      <div class="bitem a" id="nav0" onclick="goTab(0)"><div class="bico">📓</div><span>Дневник</span></div>
+      <div class="bitem" id="nav1" onclick="goTab(1)"><div class="bico">🎓</div><span>Уроки</span></div>
+      <div class="bitem" id="nav2" onclick="goTab(2)"><div class="bico">📰</div><span>Школа</span></div>
+      <div class="bitem" id="nav3" onclick="goTab(3)"><div class="bico">🛒</div><span>Магазин</span></div>
+      <div class="bitem" id="nav4" onclick="goTab(4)"><div class="bico">👤</div><span>Профиль</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mainMod" onclick="if(event.target===this)closeModal('mainMod')"><div class="mbox" id="modBody"></div></div>
+<script src="sch1.js"></script>
+<script src="sch2.js"></script>
+</body>
+</html>
