@@ -1,4 +1,4 @@
-const SB_URL="https://supabase.co";
+const SB_URL="https://"+"psqyckmqtzspzqoqpzmf"+".supabase.co";
 const SB_KEY="sb_publishable_xVz4crCzvH0vEXHH9YW_vg_5UTHQgjr";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
