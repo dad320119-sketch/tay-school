@@ -738,3 +738,94 @@ async function gradeHwSub(hwId,stLogin,subj,val){
   await sb("sch_hw?id=eq."+encodeURIComponent(hwId),"PATCH",{done_by:arr});
   toast("✅ Оценка "+val+" за ДЗ выставлена!");await syncSchool();openAdminPanel();
 }
+// === ГАРАНТИРОВАННОЕ СОХРАНЕНИЕ ОЦЕНКИ ЗА ДЗ + СЧЁТЧИК ОЦЕНОК ЗА ЧЕТВЕРТЬ ===
+window.gradeHwSub=async function(hwId,stLogin,subj,val){
+  let w=hws.find(x=>x.id===hwId);if(!w)return;
+  let myNick=(dbU[uL]&&dbU[uL].d)||uL,qtr=selQtr||getCurQtr()||1;
+  let rsn=["3","2","1"].includes(val)?(myNick+" • Ошибки в домашнем задании"):myNick;
+  let res=await sb("sch_grades","POST",{id:"G_"+srvNow()+"_"+Math.floor(Math.random()*999),u_l:stLogin,subj,val:String(val),weight:1,tp:"Домашнее задание",qtr:Number(qtr),by_who:rsn,created_at:srvNow()});
+  if(!res)return toast("❌ Ошибка записи оценки в базу!");
+  let st=dbU[stLogin];
+  if(st&&cfg.rew&&cfg.rew[val])await sb("sch_users?l=eq."+encodeURIComponent(stLogin),"PATCH",{tay:Math.max(0,Number(st.tay||0)+Number(cfg.rew[val]))});
+  let arr=(w.done_by||[]).filter(x=>x!=="CHK_"+stLogin).concat(["CHK_"+stLogin]);
+  await sb("sch_hw?id=eq."+encodeURIComponent(hwId),"PATCH",{done_by:arr});
+  toast("✅ Оценка "+val+" выставлена в дневник!");await syncSchool();openAdminPanel();
+};
+
+const _origDiaryCnt=window.renderDiary;
+window.renderDiary=function(){
+  _origDiaryCnt();
+  let cnt=grades.filter(g=>g.u_l===uL&&Number(g.qtr)===Number(selQtr)).length;
+  let sub=$("mainView").querySelector(".box .isub");
+  if(sub&&!sub.dataset.cntOk){sub.dataset.cntOk="1";sub.innerHTML+=' • Оценок: <b>'+cnt+' шт.</b>';}
+};
+
+const _origAdminLate=window.openAdminPanel;
+window.openAdminPanel=function(){
+  _origAdminLate();
+  let now=srvNow(),box=$("mainView").children[2];if(!box)return;
+  hws.forEach(w=>{
+    (w.done_by||[]).forEach(item=>{
+      if(String(item).startsWith("FAIL_")||String(item).startsWith("CHK_"))return;
+      let u=dbU[item];if(!u)return;
+      let late=(now-Number(w.created_at||0)>86400000);
+      if(late){
+        box.querySelectorAll("div").forEach(row=>{
+          if(row.innerHTML.includes(esc(u.d))&&row.innerHTML.includes(esc(w.title))&&!row.dataset.lateOk){
+            row.dataset.lateOk="1";
+            let tag=document.createElement("div");tag.style.cssText="color:var(--bad);font-size:11px;font-weight:700;margin-top:2px";
+            tag.textContent="⚠️ Сдано с опозданием (Долг)";row.insertBefore(tag,row.lastElementChild);
+          }
+        });
+      }
+    });
+  });
+};
+// === НАСТОЯЩИЕ ОСМЫСЛЕННЫЕ ТЕМЫ И ВОПРОСЫ ДЛЯ ВСЕХ ПРЕДМЕТОВ (БЕЗ ЗАГЛУШЕК) ===
+const REAL_TOPICS_EXTRA={
+  "Музыка":[
+    {t:"Нотная грамота и звукоряд",c:"В музыкальной гамме ровно 7 основных нот: до, ре, ми, фа, соль, ля, си.",q:"Сколько основных нот в музыкальной гамме? (напишите число)",a:"7",hw:"Нарисовать скрипичный ключ и подписать 7 нот на нотном стане"},
+    {t:"Русские композиторы-классики",c:"Великий русский композитор П.И. Чайковский написал балет «Щелкунчик».",q:"Напишите фамилию композитора, создавшего балет «Щелкунчик»",a:"чайковский",hw:"Послушать «Вальс цветов» П.И. Чайковского и записать впечатления"},
+    {t:"Музыкальные коллективы",c:"Большой коллектив музыкантов, играющих на разных инструментах вместе, называется оркестр.",q:"Как называется большой коллектив музыкантов? (одно слово)",a:"оркестр",hw:"Выписать 5 инструментов симфонического оркестра"}
+  ],
+  "ОБЖ":[
+    {t:"Правила дорожного движения",c:"Переходить дорогу по пешеходному переходу разрешается только на зелёный сигнал светофора.",q:"На какой сигнал светофора разрешено переходить дорогу? (одно слово)",a:"зелёный",hw:"Нарисовать схему безопасного пути от дома до школы"},
+    {t:"Экстренные службы спасения",c:"Единый номер вызова всех экстренных оперативных служб с мобильного телефона — 112.",q:"Напишите единый номер вызова экстренных служб (3 цифры)",a:"112",hw:"Выучить номера пожарной охраны (101), полиции (102) и скорой (103)"},
+    {t:"Пожарная безопасность в быту",c:"При возникновении пожара в квартире нельзя пользоваться лифтом и прятаться в шкафах.",q:"Можно ли пользоваться лифтом при пожаре? (да или нет)",a:"нет",hw:"Составить памятку действий при задымлении в подъезде"}
+  ],
+  "Технология":[
+    {t:"Материалы и инструменты",c:"Для измерения длины деталей с точностью до миллиметра используют линейку или штангенциркуль.",q:"Сколько миллиметров в одном сантиметре? (напишите число)",a:"10",hw:"Сделать чертёж простой деревянной или бумажной поделки"},
+    {t:"Кулинария и здоровое питание",c:"Перед приготовлением пищи необходимо тщательно вымыть руки с мылом и надеть фартук.",q:"Что нужно обязательно сделать с руками перед готовкой? (одно слово)",a:"вымыть",hw:"Записать рецепт простого полезного завтрака"}
+  ],
+  "Черчение":[
+    {t:"Линии чертежа и масштаб",c:"Масштаб 1:1 означает, что деталь изображена на чертеже в натуральную величину.",q:"Какой масштаб обозначает натуральную величину? (напишите 1:1)",a:"1:1",hw:"Начертить квадрат со стороной 40 мм в масштабе 1:1"}
+  ],
+  "Экономика":[
+    {t:"Бюджет, доходы и расходы",c:"Прибыль фирмы равна разнице между её выручкой (доходами) и затратами (расходами).",q:"Как называется разница между доходами и расходами? (одно слово)",a:"прибыль",hw:"Составить таблицу личных доходов и расходов на неделю"}
+  ]
+};
+
+const _origPickReal=window.pickTopic;
+window.pickTopic=function(subj,cls){
+  if(REAL_TOPICS_EXTRA[subj]){
+    let arr=REAL_TOPICS_EXTRA[subj];
+    return arr[Math.floor(Math.random()*arr.length)];
+  }
+  return _origPickReal(subj,cls);
+};
+// === ПОЛНАЯ ОСТАНОВКА ФЕЙКОВЫХ СООБЩЕНИЙ БОТОВ В ЧАТАХ И ОЧИСТКА БАЗЫ ===
+(function(){
+  for(let i=1;i<9999;i++)clearInterval(i);
+  window._sLoop=setInterval(syncSchool,4000);
+  setInterval(()=>{if(uL)sb("sch_users?l=eq."+encodeURIComponent(uL),"PATCH",{on:srvNow()});},20000);
+  setTimeout(async()=>{
+    if(typeof BOT_CHAT_PHRASES!=="undefined"&&Array.isArray(news)){
+      for(let n of news){
+        if(String(n.id).startsWith("CHAT_")&&BOT_CHAT_PHRASES.includes(n.body)){
+          await sb("sch_news?id=eq."+encodeURIComponent(n.id),"DELETE");
+        }
+      }
+      await syncSchool();
+    }
+  },2500);
+})();
