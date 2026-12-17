@@ -697,3 +697,44 @@ window.openSubjCard=function(subj){
     }
   });
 };
+// === ПОЛНЫЙ ЦИКЛ ДЗ: ВХОДЯЩИЕ ОТВЕТЫ УЧЕНИКОВ + ОЦЕНКА В 1 КЛИК ===
+const _origAdminHwCheck=window.openAdminPanel;
+window.openAdminPanel=function(){
+  _origAdminHwCheck();
+  let b=$("mainView"),box=document.createElement("div");box.className="box";
+  let subs=[];
+  hws.forEach(w=>{
+    (w.done_by||[]).forEach(item=>{
+      if(String(item).startsWith("FAIL_")||String(item).startsWith("CHK_"))return;
+      let u=dbU[item];if(!u)return;
+      let checked=(w.done_by||[]).includes("CHK_"+item);
+      let books=getBooksObj(u),arr=books[w.subj]||[];
+      let rec=arr.slice().reverse().find(r=>String(r.t||"").includes(w.title));
+      let ans=rec?String(rec.t).split("→ Ответ:")[1]||rec.t:"Отмечено выполненным (текст в тетради)";
+      subs.push({w,u,ans:ans.trim(),checked});
+    });
+  });
+  let h='<div class="lbl" style="margin-top:0">📥 Сданные ДЗ от учеников ('+subs.length+')</div>';
+  if(!subs.length)h+='<div class="isub">Пока никто не сдал ДЗ</div>';
+  subs.forEach(s=>{
+    h+='<div style="padding:8px 0;border-bottom:1px solid var(--brd)"><div style="display:flex;justify-content:space-between;font-size:12px"><b>'+esc(s.u.d)+' ('+s.u.cls_num+s.u.cls_let+')</b><span class="pill" style="font-size:10px">'+esc(s.w.subj)+'</span></div>';
+    h+='<div class="isub" style="margin-top:2px">Задание: <b>'+esc(s.w.title)+'</b></div>';
+    h+='<div style="font-size:13px;margin:4px 0;color:var(--txt)">✍️ Ответ: '+esc(s.ans)+'</div>';
+    if(s.checked)h+='<div class="isub" style="color:var(--ok)">✅ Проверено и оценено</div>';
+    else h+='<div class="r" style="margin:4px 0 0">'+["5","4","3","2"].map(v=>'<button class="t" style="padding:4px" onclick="gradeHwSub(\''+s.w.id+'\',\''+s.u.l+'\',\''+esc(s.w.subj)+'\',\''+v+'\')">'+v+'</button>').join("")+'</div>';
+    h+='</div>';
+  });
+  box.innerHTML=h;b.insertBefore(box,b.children[2]);
+};
+
+async function gradeHwSub(hwId,stLogin,subj,val){
+  let w=hws.find(x=>x.id===hwId);if(!w)return;
+  let myNick=(dbU[uL]&&dbU[uL].d)||uL,qtr=getCurQtr();
+  let rsn=["3","2","1"].includes(val)?(myNick+" • Ошибки в домашнем задании"):myNick;
+  await sb("sch_grades","POST",{id:"G_"+srvNow()+"_"+Math.floor(Math.random()*99),u_l:stLogin,subj,val,weight:1.0,tp:"Домашнее задание",qtr,by_who:rsn,created_at:srvNow()});
+  let st=dbU[stLogin];
+  if(st&&cfg.rew&&cfg.rew[val])await sb("sch_users?l=eq."+encodeURIComponent(stLogin),"PATCH",{tay:Math.max(0,Number(st.tay||0)+Number(cfg.rew[val]))});
+  let arr=(w.done_by||[]).concat(["CHK_"+stLogin]);
+  await sb("sch_hw?id=eq."+encodeURIComponent(hwId),"PATCH",{done_by:arr});
+  toast("✅ Оценка "+val+" за ДЗ выставлена!");await syncSchool();openAdminPanel();
+}
