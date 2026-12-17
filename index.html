@@ -31,11 +31,14 @@ input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px
 .iname{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .isub{font-size:12px;color:var(--sub);margin-top:2px}
 .lbl{font-size:11px;color:var(--sub);font-weight:700;text-align:left;margin:10px 0 6px;text-transform:uppercase}
-.g5{background:#00c853;color:#051b0e;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
-.g4{background:#00b0ff;color:#041926;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
-.g3{background:#ffd600;color:#241e00;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
-.g2,.g1{background:#ff5252;color:#fff;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
-.gn{background:#78909c;color:#fff;font-weight:900;padding:3px 8px;border-radius:8px;font-size:12px}
+.grow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.gcell{display:inline-flex;flex-direction:column;align-items:center;background:var(--card);border:1px solid var(--brd);border-radius:10px;padding:4px 7px;min-width:44px;flex-shrink:0}
+.gdt{font-size:9px;color:var(--sub);margin-bottom:2px}
+.g5{background:#00c853;color:#051b0e;font-weight:900;padding:2px 7px;border-radius:7px;font-size:12px}
+.g4{background:#00b0ff;color:#041926;font-weight:900;padding:2px 7px;border-radius:7px;font-size:12px}
+.g3{background:#ffd600;color:#241e00;font-weight:900;padding:2px 7px;border-radius:7px;font-size:12px}
+.g2,.g1{background:#ff5252;color:#fff;font-weight:900;padding:2px 7px;border-radius:7px;font-size:12px}
+.gn{background:#78909c;color:#fff;font-weight:900;padding:2px 7px;border-radius:7px;font-size:12px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:80;align-items:center;justify-content:center;padding:14px}
 .mbox{background:var(--card);border:1px solid var(--brd);border-radius:18px;padding:16px;width:100%;max-width:410px;max-height:88dvh;overflow-y:auto}
 </style>
@@ -65,7 +68,6 @@ input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px
       <div class="r"><button class="t" onclick="$('regStep2').style.display='none';$('regStep1').style.display='block'">← Назад</button><button class="btn" onclick="finishReg()">Завершить</button></div>
     </div>
   </div>
-
   <div id="appScr" style="display:none;flex-direction:column;height:100%">
     <div class="hdr">
       <div class="htitle" id="hdrTitle">Тау Школа</div>
@@ -81,10 +83,7 @@ input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px
     </div>
   </div>
 </div>
-
 <div class="modal" id="mainMod" onclick="if(event.target===this)closeModal('mainMod')"><div class="mbox" id="modBody"></div></div>
-<script src="sch1.js"></script>
-<script src="sch2.js"></script>
-<script src="sch3.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
