@@ -16,9 +16,7 @@ jobs:
         run: |
           mkdir web
           cp index.html web/index.html
-          cp sch1.js web/sch1.js
-          cp sch2.js web/sch2.js
-          cp sch3.js web/sch3.js
+          cp app.js web/app.js
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Тау Школа" "com.tay.school" --web-dir web
