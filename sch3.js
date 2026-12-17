@@ -647,3 +647,53 @@ window.openAdminPanel=function(){
 };
 async function addAdminHw2(){let cls=$("hwClsSel").value,subj=$("hwSubjSel").value,title=$("hwTitle").value.trim(),descr=$("hwDesc").value.trim()+(_tmpImg?"|||IMG:"+_tmpImg:"");if(!title)return toast("Введите тему ДЗ");await sb("sch_hw","POST",{id:"HW_"+srvNow(),cls,subj,title,descr,done_by:[],created_at:srvNow()});_tmpImg="";toast("✅ ДЗ опубликовано для "+cls);await syncSchool();}
 async function addAdminNews2(){let title=$("nwTitle").value.trim(),body=$("nwBody").value.trim()+(_tmpImg?"|||IMG:"+_tmpImg:"");if(!title||!$("nwBody").value.trim())return toast("Заполните заголовок и текст");await sb("sch_news","POST",{id:"N_"+srvNow(),title,body,auto_tp:false,created_at:srvNow()});_tmpImg="";toast("✅ Новость опубликована");await syncSchool();}
+// === ЧЕСТНЫЕ 24 ЧАСА НА СДАЧУ ДЗ ДО ПОЯВЛЕНИЯ ДОЛГА ===
+window.renderDiary=function(){
+  let me=dbU[uL]||{},curQ=getCurQtr(),myCls=String(me.cls_num)+String(me.cls_let),now=srvNow();
+  $("hdrTitle").innerHTML='📓 Дневник <span class="pill">'+esc(myCls)+'</span>';
+  $("hdrRight").innerHTML='<button class="t" style="padding:5px 9px;font-size:12px" onclick="openNotebooks()">📓 Тетради</button><span class="pill">💰 '+Number(me.tay||0)+'</span>';
+
+  let qTabs='<div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px">';
+  for(let q=1;q<=7;q++){
+    let dur=(q===3||q===5)?"2 нед.":"1 нед.";
+    qTabs+='<button class="t'+(selQtr===q?' a':'')+'" style="flex:none;padding:6px 10px;font-size:12px" onclick="selQtr='+q+';renderDiary()">'+q+' четв. ('+dur+')'+(q===curQ?' •':'')+'</button>';
+  }
+  qTabs+='</div>';
+
+  let avgAll=calcAvg(uL,selQtr);
+  let debts=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&!(w.done_by||[]).includes(uL)&&!(w.done_by||[]).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>86400000)).length;
+  let h=qTabs+'<div class="box" style="display:flex;justify-content:space-between;align-items:center"><div><div class="isub">Общий балл ('+selQtr+' четв.) • Долгов ДЗ: <b style="color:'+(debts?'var(--bad)':'var(--ok)')+'">'+debts+'</b></div><b style="font-size:20px">'+(avgAll?avgAll.toFixed(2):"—")+'</b></div><div style="text-align:right"><div class="isub">Итог четверти</div><b style="font-size:18px;color:var(--acc)">'+(avgAll?Math.round(avgAll):"—")+'</b></div></div>';
+
+  let subjs=getSubjs(me.cls_num);
+  h+='<div class="lbl">Предметы (нажмите для подробностей)</div>';
+  subjs.forEach(s=>{
+    let sg=grades.filter(g=>g.u_l===uL&&Number(g.qtr)===Number(selQtr)&&g.subj===s);
+    let savg=calcAvg(uL,selQtr,s);
+    let sDebt=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&w.subj===s&&!(w.done_by||[]).includes(uL)&&!(w.done_by||[]).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)>86400000)).length;
+    let sAct=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&w.subj===s&&!(w.done_by||[]).includes(uL)&&!(w.done_by||[]).includes("FAIL_"+uL)&&(now-Number(w.created_at||0)<=86400000)).length;
+    let badges=sg.map(g=>gBadge(g)).join(" ")||'<span class="isub">Нет оценок</span>';
+    let tag=sDebt?' <span style="color:var(--bad);font-size:11px">⚠️ Долг ДЗ ('+sDebt+')</span>':sAct?' <span style="color:var(--acc);font-size:11px">📚 ДЗ ('+sAct+')</span>':'';
+    h+='<div class="box" style="padding:10px;cursor:pointer" onclick="openSubjCard(\''+esc(s)+'\')"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>'+esc(s)+tag+'</b><span class="pill">'+(savg?savg.toFixed(2):"—")+'</span></div><div style="display:flex;gap:5px;flex-wrap:wrap">'+badges+'</div></div>';
+  });
+  $("mainView").innerHTML=h;
+};
+
+const _origSubjCard24=window.openSubjCard;
+window.openSubjCard=function(subj){
+  _origSubjCard24(subj);
+  let me=dbU[uL]||{},myCls=String(me.cls_num)+String(me.cls_let),now=srvNow();
+  let shw=hws.filter(w=>(w.cls===myCls||w.cls==="ALL")&&w.subj===subj).slice(0,10);
+  let cards=$("modBody").querySelectorAll(".box");
+  shw.forEach((w,i)=>{
+    if(!cards[i])return;
+    let done=(w.done_by||[]).includes(uL),failed=(w.done_by||[]).includes("FAIL_"+uL),age=now-Number(w.created_at||0);
+    if(!done&&!failed&&age<=86400000){
+      cards[i].style.borderColor="var(--acc)";
+      let btn=cards[i].querySelector("button");if(btn)btn.textContent="Сдать ДЗ";
+      let leftH=Math.max(1,Math.ceil((86400000-age)/3600000));
+      let info=document.createElement("div");info.className="isub";info.style.cssText="margin-top:4px;color:var(--acc)";
+      info.textContent="⏳ На выполнение осталось: ~"+leftH+" ч. (без долга)";
+      cards[i].appendChild(info);
+    }
+  });
+};
